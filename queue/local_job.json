@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "20261209-205646-osnn",
-    "status": "claimed",
+    "status": "done",
     "mode": "manual",
     "source": "console",
     "created_at": "2026-12-09T12:56:46.890Z",
@@ -29,6 +29,8 @@
     ],
     "label": "金算盘 | 开心果导航 | 霸中霸 | 青龙阁",
     "claimed_at": "2026-12-09T21:09:44",
-    "host": "DESKTOP-9Q9QKT3"
+    "host": "DESKTOP-9Q9QKT3",
+    "error": "",
+    "finished_at": "2026-12-09T21:16:34"
   }
 }
