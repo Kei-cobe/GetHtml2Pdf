@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "20261209-201048-nq06",
-    "status": "claimed",
+    "status": "done",
     "mode": "manual",
     "source": "console",
     "label": "金算盘",
@@ -14,6 +14,8 @@
       }
     ],
     "claimed_at": "2026-12-09T20:27:05",
-    "host": "DESKTOP-9Q9QKT3"
+    "host": "DESKTOP-9Q9QKT3",
+    "error": "",
+    "finished_at": "2026-12-09T20:28:53"
   }
 }
