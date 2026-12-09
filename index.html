@@ -335,6 +335,9 @@ function renderTasks() {
         <button class="del" data-del="${i}">删</button>
       </div>
       <input type="text" data-i="${i}" data-k="url" placeholder="网址 https://..." value="${esc(t.url || '')}">
+      <div style="margin-top:6px;">
+        <button class="ghost" data-local="${i}">🖥 本地运行</button>
+      </div>
     </div>
   `).join('');
   box.innerHTML = inner;
@@ -342,12 +345,54 @@ function renderTasks() {
     inp.addEventListener('input', onEdit);
     inp.addEventListener('change', onEdit);
   });
+  box.querySelectorAll('button[data-local]').forEach(b => b.addEventListener('click', () => {
+    runLocal(tasks[+b.dataset.local]);
+  }));
   box.querySelectorAll('button[data-del]').forEach(b => b.addEventListener('click', () => {
     tasks.splice(+b.dataset.del, 1); renderTasks();
   }));
   renderRunCards();
 }
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+function newJobId() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-`
+    + `${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-`
+    + Math.random().toString(36).slice(2, 6);
+}
+
+// 跳过云端，直接下发到本机常驻代理执行
+async function runLocal(t) {
+  if (!t || !t.url || !/^https?:\/\//i.test(t.url)) {
+    toast('任务网址无效，无法下发', true);
+    log('本地运行失败：任务网址无效', 'err-text');
+    return;
+  }
+  const label = t.name || '未命名';
+  const job = {
+    id: newJobId(), status: 'pending', mode: 'manual', source: 'console', label,
+    created_at: new Date().toISOString(),
+    tasks: [{ name: label, url: t.url, frame_selector: t.frame_selector || '' }],
+  };
+  showLoading();
+  try {
+    const cur = await gh('GET', '/contents/queue/local_job.json').catch(() => null);
+    const body = {
+      message: '下发本机任务：' + label,
+      content: b64encodeUnicode(JSON.stringify({ job }, null, 2)),
+    };
+    if (cur && cur.sha) body.sha = cur.sha;
+    await gh('PUT', '/contents/queue/local_job.json', body);
+    toast('✓ 已下发本机');
+    log('已下发本机运行：' + label + '（本地代理约 30 秒内领取，跑完会推送企业微信）', 'ok-text');
+  } catch (e) {
+    toast(e.message, true);
+    log(e.message, 'err-text');
+  } finally {
+    hideLoading();
+  }
+}
 function onEdit(e) {
   const i = +e.target.dataset.i, k = e.target.dataset.k;
   if (k === 'enabled') tasks[i][k] = e.target.checked;

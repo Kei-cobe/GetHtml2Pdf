@@ -795,6 +795,30 @@ async def async_main() -> int:
     if failed_tasks:
         logging.warning("已记录 %d 个失败任务到 fallback.json，可用本地有头模式兜底", len(failed_tasks))
 
+        # 同时写本地队列，本机常驻代理会自动领取并执行
+        queue_dir = Path(__file__).with_name("queue")
+        queue_dir.mkdir(exist_ok=True)
+        job = {
+            "id": f"{os.getenv('GITHUB_RUN_ID', 'local')}-{datetime.now(TIMEZONE).strftime('%Y%m%d%H%M%S')}",
+            "status": "pending",
+            "mode": "fallback",
+            "source": "action",
+            "label": "、".join(t.name for t in failed_tasks),
+            "created_at": datetime.now(TIMEZONE).isoformat(timespec="seconds"),
+            "tasks": [
+                {
+                    "name": task.name,
+                    "url": task.url,
+                    "frame_selector": task.frame_selector or "",
+                }
+                for task in failed_tasks
+            ],
+        }
+        (queue_dir / "local_job.json").write_text(
+            json.dumps({"job": job}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        logging.info("已写入本地兜底队列：%d 个任务", len(failed_tasks))
+
     if failures:
         for item in failures:
             print("::error::" + item.replace("\n", " ")[:400], flush=True)
