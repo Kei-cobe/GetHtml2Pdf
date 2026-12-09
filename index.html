@@ -160,6 +160,7 @@
 
       <hr style="border:none;border-top:1px dashed var(--border);margin:16px 0 10px;">
       <h3 style="font-size:14px;margin:6px 0 4px;color:var(--text);">📋 定时任务（网址 + 备注）</h3>
+      <p class="hint">绿色胶囊「本地运行」打开后，该任务云端跳过，到点时由本机电脑执行。</p>
       <div id="tasks">
         <p class="hint">点下方「从仓库读取」加载当前 tasks.json</p>
       </div>
@@ -366,7 +367,71 @@ function onEdit(e) {
   renderRunCards();
 }
 
-$('addTask').onclick = () => { tasks.push({ name: '新任务', url: '', frame_selector: '', enabled: true }); renderTasks(); };
+$('addTask').onclick = () => { tasks.push({ name: '新任务', url: '', frame_selector: '', enabled: true, local: false }); renderTasks(); };
+
+function newJobId() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-`
+    + `${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-`
+    + Math.random().toString(36).slice(2, 6);
+}
+
+// 追加到本机队列；已有未领取的任务则合并，避免互相覆盖
+async function queueLocalBatch(list) {
+  const cur = await gh('GET', '/contents/queue/local_job.json').catch(() => null);
+  let job = null;
+  if (cur) {
+    try {
+      const prev = JSON.parse(b64decodeUnicode(cur.content) || '{}').job;
+      if (prev && prev.status === 'pending' && Array.isArray(prev.tasks)) job = prev;
+    } catch (e) { /* 队列损坏则重建 */ }
+  }
+  if (!job) {
+    job = {
+      id: newJobId(), status: 'pending', mode: 'manual', source: 'console',
+      created_at: new Date().toISOString(), tasks: [],
+    };
+  }
+  for (const t of list) {
+    if (!t.url) continue;
+    if (!job.tasks.some(x => x.url === t.url)) {
+      job.tasks.push({ name: t.name || '未命名', url: t.url, frame_selector: t.frame_selector || '' });
+    }
+  }
+  job.label = job.tasks.map(t => t.name).join(' | ');
+  const body = {
+    message: '下发本机任务：' + job.label,
+    content: b64encodeUnicode(JSON.stringify({ job }, null, 2)),
+  };
+  if (cur && cur.sha) body.sha = cur.sha;
+  await gh('PUT', '/contents/queue/local_job.json', body);
+  log('已推送到本机：' + job.label + '（本地代理约 30 秒内启动）', 'ok-text');
+}
+
+// 按「本地运行」开关分流：标了本地的进队列，其余走云端
+async function dispatchList(list) {
+  const local = list.filter(t => t.local);
+  const cloud = list.filter(t => !t.local);
+  if (!local.length && !cloud.length) { log('没有可执行的任务', 'err-text'); return; }
+  showLoading();
+  try {
+    if (local.length) await queueLocalBatch(local);
+    if (cloud.length) {
+      await dispatch(cloud.map(t => t.name + ' | ' + t.url).join('; '), {
+        label: cloud.map(t => t.name || '未命名').join(' | '),
+        count: cloud.length,
+      });
+    }
+    if (local.length && cloud.length) {
+      log(`已分流：本地 ${local.length} 个、云端 ${cloud.length} 个`, 'ok-text');
+    }
+  } catch (e) {
+    toast(e.message, true);
+    log(e.message, 'err-text');
+  } finally {
+    hideLoading();
+  }
+}
 
 async function loadTasksData() {
   const data = await gh('GET', '/contents/tasks.json');
@@ -842,10 +907,7 @@ async function dispatch(manual, meta) {
 
 $('runAll').onclick = () => {
   const enabled = tasks.filter(t => t.enabled !== false);
-  dispatch('', {
-    label: enabled.length ? enabled.map(t => t.name || '未命名').join(' | ') : '全部定时任务',
-    count: Math.max(1, enabled.length),
-  });
+  dispatchList(enabled);
 };
 $('runSelected').onclick = () => {
   if (!selected.size) { log('请先点击选中要执行的任务', 'err-text'); return; }
@@ -855,10 +917,7 @@ $('runSelected').onclick = () => {
     if (t) chosen.push(t);
   }
   if (!chosen.length) { log('选中的任务已失效，请重新选择', 'err-text'); return; }
-  dispatch(chosen.map(t => t.name + ' | ' + t.url).join('; '), {
-    label: chosen.map(t => t.name || '未命名').join(' | '),
-    count: chosen.length,
-  });
+  dispatchList(chosen);
 };
 $('selectAll').onclick = () => {
   const avail = tasks.filter(t => t.enabled !== false);
