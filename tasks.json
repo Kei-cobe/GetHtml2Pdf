@@ -4,31 +4,50 @@
       "name": "凤凰天机",
       "url": "https://fenghuangtianji-jiulianjie4.lkhjgfd.app/#4",
       "frame_selector": "iframe[src*='yjjy/ziliao.html']",
-      "enabled": true
+      "enabled": true,
+      "local": false
     },
     {
       "name": "49论坛",
       "url": "https://49luntan-5.poiuytp.app/#5555",
       "frame_selector": "",
-      "enabled": true
+      "enabled": true,
+      "local": false
     },
     {
       "name": "金算盘",
       "url": "https://tzdy.3405a.app:2852/news/app/am.html",
       "frame_selector": "",
-      "enabled": true
+      "enabled": true,
+      "local": true
     },
     {
       "name": "开心果导航",
       "url": "https://wwasawsdas.220040ldvvc4.top:46983/baidu/",
       "frame_selector": "",
-      "enabled": true
+      "enabled": true,
+      "local": true
     },
     {
       "name": "必胜客",
       "url": "https://680444.3490a.app:3137/news/app/am.html",
       "frame_selector": "",
-      "enabled": true
+      "enabled": true,
+      "local": false
+    },
+    {
+      "name": "霸中霸",
+      "url": "https://6et293804804.804804gd.app:14729/ok.html",
+      "frame_selector": "",
+      "enabled": true,
+      "local": true
+    },
+    {
+      "name": "青龙阁",
+      "url": "https://yyaass13122.13122gg.app:41308/ok.html#1368",
+      "frame_selector": "",
+      "enabled": true,
+      "local": true
     }
   ]
 }
