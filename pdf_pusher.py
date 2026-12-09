@@ -36,6 +36,7 @@ class Task:
     url: str
     frame_selector: str | None = None
     remove_selectors: tuple[str, ...] = ()
+    run_local: bool = False
 
     @classmethod
     def from_mapping(cls, data: dict[str, Any], index: int = 0) -> "Task":
@@ -43,7 +44,7 @@ class Task:
         name = str(data.get("name") or "").strip() or f"网页任务 {index + 1}"
         frame_selector = str(data.get("frame_selector") or "").strip() or None
         remove_selectors = tuple(str(item) for item in data.get("remove_selectors", []))
-        return cls(name, url, frame_selector, remove_selectors)
+        return cls(name, url, frame_selector, remove_selectors, bool(data.get("local", False)))
 
 
 @dataclass(frozen=True)
@@ -729,7 +730,12 @@ async def async_main() -> int:
         tasks = parse_manual_tasks(args.manual_tasks, all_saved)
     else:
         tasks = load_tasks(args.config)
-    if not tasks:
+    # 「本地运行」开关打开的任务：云端跳过，交给本机代理执行
+    local_tasks = [task for task in tasks if task.run_local]
+    tasks = [task for task in tasks if not task.run_local]
+    if local_tasks:
+        logging.info("以下任务设为本地运行，云端跳过：%s", "、".join(t.name for t in local_tasks))
+    if not tasks and not local_tasks:
         raise ValueError("没有可执行的任务")
     args.output_dir.mkdir(parents=True, exist_ok=True)
     channels = load_channels(args.config)
@@ -742,31 +748,34 @@ async def async_main() -> int:
     if channels.get("preview", True):
         run_id = os.getenv("GITHUB_RUN_ID") or datetime.now(TIMEZONE).strftime("local-%Y%m%d-%H%M%S")
         preview_root = Path(__file__).with_name("previews") / f"run-{run_id}"
-    async with async_playwright() as playwright:
-        browser = await playwright.chromium.launch(headless=True, args=["--disable-dev-shm-usage"])
-        try:
-            for index, task in enumerate(tasks, start=1):
-                try:
-                    result = await capture_with_retry(
-                        browser,
-                        task,
-                        args.output_dir,
-                        preview_root,
-                        index,
-                    )
-                    pdf_count += 1
-                    if preview_root is not None:
-                        names = sorted(p.name for p in preview_root.glob(f"{index:02d}-*.jpg"))
-                        if names:
-                            preview_manifest.append({"index": index, "name": task.name, "images": names})
-                    if not args.no_push:
-                        failures.extend(f"{task.name}：{error}" for error in await asyncio.to_thread(deliver_pdf, result, channels))
-                except Exception as exc:
-                    logging.exception("任务失败：%s", task.name)
-                    failed_tasks.append(task)
-                    failures.append(f"{task.name}：{humanize_failure(exc)}")
-        finally:
-            await browser.close()
+    if not tasks:
+        logging.info("云端没有需要执行的任务，全部交给本机处理")
+    else:
+        async with async_playwright() as playwright:
+            browser = await playwright.chromium.launch(headless=True, args=["--disable-dev-shm-usage"])
+            try:
+                for index, task in enumerate(tasks, start=1):
+                    try:
+                        result = await capture_with_retry(
+                            browser,
+                            task,
+                            args.output_dir,
+                            preview_root,
+                            index,
+                        )
+                        pdf_count += 1
+                        if preview_root is not None:
+                            names = sorted(p.name for p in preview_root.glob(f"{index:02d}-*.jpg"))
+                            if names:
+                                preview_manifest.append({"index": index, "name": task.name, "images": names})
+                        if not args.no_push:
+                            failures.extend(f"{task.name}：{error}" for error in await asyncio.to_thread(deliver_pdf, result, channels))
+                    except Exception as exc:
+                        logging.exception("任务失败：%s", task.name)
+                        failed_tasks.append(task)
+                        failures.append(f"{task.name}：{humanize_failure(exc)}")
+            finally:
+                await browser.close()
 
     if preview_root is not None and preview_manifest:
         (preview_root / "manifest.json").write_text(
@@ -795,6 +804,13 @@ async def async_main() -> int:
     if failed_tasks:
         logging.warning("已记录 %d 个失败任务到 fallback.json，可用本地有头模式兜底", len(failed_tasks))
 
+    # 需要本机执行的任务 = 设为「本地运行」的任务 + 云端失败的兜底任务
+    queue_tasks = list(local_tasks)
+    for task in failed_tasks:
+        if all(task.url != item.url for item in queue_tasks):
+            queue_tasks.append(task)
+
+    if queue_tasks:
         # 同时写本地队列，本机常驻代理会自动领取并执行
         queue_dir = Path(__file__).with_name("queue")
         queue_dir.mkdir(exist_ok=True)
@@ -803,7 +819,7 @@ async def async_main() -> int:
             "status": "pending",
             "mode": "fallback",
             "source": "action",
-            "label": "、".join(t.name for t in failed_tasks),
+            "label": "、".join(t.name for t in queue_tasks),
             "created_at": datetime.now(TIMEZONE).isoformat(timespec="seconds"),
             "tasks": [
                 {
@@ -811,13 +827,13 @@ async def async_main() -> int:
                     "url": task.url,
                     "frame_selector": task.frame_selector or "",
                 }
-                for task in failed_tasks
+                for task in queue_tasks
             ],
         }
         (queue_dir / "local_job.json").write_text(
             json.dumps({"job": job}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
-        logging.info("已写入本地兜底队列：%d 个任务", len(failed_tasks))
+        logging.info("已写入本地队列：%d 个任务", len(queue_tasks))
 
     if failures:
         for item in failures:

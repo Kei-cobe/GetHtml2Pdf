@@ -33,6 +33,12 @@
   .del { flex: 0 0 auto; width: auto; padding: 8px 10px; background: #ffeef0; color: var(--danger); }
   .switch { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
   .switch input { width: 18px; height: 18px; }
+  .switch.local { position: relative; cursor: pointer; user-select: none; }
+  .switch.local input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .switch.local .track { width: 38px; height: 22px; border-radius: 999px; background: #3a3f4b; position: relative; flex: none; transition: background .2s; }
+  .switch.local .track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .switch.local input:checked + .track { background: #22c55e; }
+  .switch.local input:checked + .track::after { transform: translateX(16px); }
   .btn-row { display: flex; gap: 8px; margin-top: 10px; }
   .btn-row button { flex: 1; }
   #log { background: #0d1117; color: #c9d1d9; border-radius: 10px; padding: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
@@ -335,9 +341,11 @@ function renderTasks() {
         <button class="del" data-del="${i}">删</button>
       </div>
       <input type="text" data-i="${i}" data-k="url" placeholder="网址 https://..." value="${esc(t.url || '')}">
-      <div style="margin-top:6px;">
-        <button class="ghost" data-local="${i}">🖥 本地运行</button>
-      </div>
+      <label class="switch local" style="margin-top:6px;">
+        <input type="checkbox" data-i="${i}" data-k="local" ${t.local ? 'checked' : ''}>
+        <span class="track"></span>
+        <span>本地运行（跳过云端）</span>
+      </label>
     </div>
   `).join('');
   box.innerHTML = inner;
@@ -345,57 +353,15 @@ function renderTasks() {
     inp.addEventListener('input', onEdit);
     inp.addEventListener('change', onEdit);
   });
-  box.querySelectorAll('button[data-local]').forEach(b => b.addEventListener('click', () => {
-    runLocal(tasks[+b.dataset.local]);
-  }));
   box.querySelectorAll('button[data-del]').forEach(b => b.addEventListener('click', () => {
     tasks.splice(+b.dataset.del, 1); renderTasks();
   }));
   renderRunCards();
 }
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-
-function newJobId() {
-  const d = new Date(), p = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-`
-    + `${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-`
-    + Math.random().toString(36).slice(2, 6);
-}
-
-// 跳过云端，直接下发到本机常驻代理执行
-async function runLocal(t) {
-  if (!t || !t.url || !/^https?:\/\//i.test(t.url)) {
-    toast('任务网址无效，无法下发', true);
-    log('本地运行失败：任务网址无效', 'err-text');
-    return;
-  }
-  const label = t.name || '未命名';
-  const job = {
-    id: newJobId(), status: 'pending', mode: 'manual', source: 'console', label,
-    created_at: new Date().toISOString(),
-    tasks: [{ name: label, url: t.url, frame_selector: t.frame_selector || '' }],
-  };
-  showLoading();
-  try {
-    const cur = await gh('GET', '/contents/queue/local_job.json').catch(() => null);
-    const body = {
-      message: '下发本机任务：' + label,
-      content: b64encodeUnicode(JSON.stringify({ job }, null, 2)),
-    };
-    if (cur && cur.sha) body.sha = cur.sha;
-    await gh('PUT', '/contents/queue/local_job.json', body);
-    toast('✓ 已下发本机');
-    log('已下发本机运行：' + label + '（本地代理约 30 秒内领取，跑完会推送企业微信）', 'ok-text');
-  } catch (e) {
-    toast(e.message, true);
-    log(e.message, 'err-text');
-  } finally {
-    hideLoading();
-  }
-}
 function onEdit(e) {
   const i = +e.target.dataset.i, k = e.target.dataset.k;
-  if (k === 'enabled') tasks[i][k] = e.target.checked;
+  if (k === 'enabled' || k === 'local') tasks[i][k] = e.target.checked;
   else tasks[i][k] = e.target.value;
   renderRunCards();
 }
@@ -406,7 +372,7 @@ async function loadTasksData() {
   const data = await gh('GET', '/contents/tasks.json');
   currentSha = data.sha;
   const parsed = JSON.parse(b64decodeUnicode(data.content));
-  tasks = (parsed.tasks || []).map(t => ({ name: t.name || '', url: t.url || '', frame_selector: t.frame_selector || '', enabled: t.enabled !== false }));
+  tasks = (parsed.tasks || []).map(t => ({ name: t.name || '', url: t.url || '', frame_selector: t.frame_selector || '', enabled: t.enabled !== false, local: t.local === true }));
   renderTasks();
   return tasks;
 }
