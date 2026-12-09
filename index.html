@@ -406,6 +406,7 @@ async function queueLocalBatch(list) {
   if (cur && cur.sha) body.sha = cur.sha;
   await gh('PUT', '/contents/queue/local_job.json', body);
   log('已推送到本机：' + job.label + '（本地代理约 30 秒内启动）', 'ok-text');
+  return job;
 }
 
 // 按「本地运行」开关分流：标了本地的进队列，其余走云端
@@ -415,7 +416,18 @@ async function dispatchList(list) {
   if (!local.length && !cloud.length) { log('没有可执行的任务', 'err-text'); return; }
   showLoading();
   try {
-    if (local.length) await queueLocalBatch(local);
+    if (local.length) {
+      const job = await queueLocalBatch(local);
+      if (job) {
+        localRuns.push({
+          id: job.id, label: job.label,
+          tasks: job.tasks.map(t => t.name),
+          ts: Date.now(), status: 'pending', error: '',
+        });
+        saveLocalRuns();
+        renderRunStatus();
+      }
+    }
     if (cloud.length) {
       await dispatch(cloud.map(t => t.name + ' | ' + t.url).join('; '), {
         label: cloud.map(t => t.name || '未命名').join(' | '),
@@ -466,6 +478,7 @@ $('saveTasks').onclick = async () => {
 
 // ===== 任务状态（读取 GitHub Actions 运行记录）=====
 let runRecords = [];        // 本机下发记录 [{id,label,count,ts}]
+let localRuns = [];         // 本机执行记录 [{id,label,tasks,ts,status,error}]
 let deletedRuns = [];       // 本机删除的 run id 黑名单（仅影响本机列表显示，不删 GitHub 记录）
 let apiRuns = [];           // 今日该工作流的运行列表
 let pendingDispatch = null;
@@ -476,9 +489,32 @@ function isToday(value) { return new Date(value).toDateString() === new Date().t
 function loadRecords() {
   try { runRecords = JSON.parse(LS.get('runs') || '[]'); } catch (e) { runRecords = []; }
   runRecords = runRecords.filter(r => isToday(r.ts));
+  try { localRuns = JSON.parse(LS.get('localRuns') || '[]'); } catch (e) { localRuns = []; }
+  localRuns = localRuns.filter(r => isToday(r.ts));
   try { deletedRuns = JSON.parse(LS.get('deleted_runs') || '[]'); } catch (e) { deletedRuns = []; }
 }
 function saveRecords() { LS.set('runs', JSON.stringify(runRecords.slice(-60))); }
+function saveLocalRuns() { LS.set('localRuns', JSON.stringify(localRuns.slice(-60))); }
+
+async function pollLocalRuns() {
+  const active = localRuns.filter(r => r.status === 'pending' || r.status === 'claimed');
+  if (!active.length) return;
+  let data;
+  try { data = await gh('GET', '/contents/queue/local_job.json'); } catch (e) { return; }
+  let job = null;
+  try { job = JSON.parse(b64decodeUnicode(data.content || '{}')).job; } catch (e) { return; }
+  let changed = false;
+  active.forEach(r => {
+    if (job && job.id === r.id) {
+      if (job.status && job.status !== r.status) {
+        r.status = job.status; r.error = job.error || ''; changed = true;
+      }
+    } else if (Date.now() - r.ts > 30 * 60000) {
+      r.status = 'error'; r.error = '队列已被新任务覆盖，未执行'; changed = true;
+    }
+  });
+  if (changed) { saveLocalRuns(); renderRunStatus(); }
+}
 
 function toast(msg, isErr) {
   const el = $('toast');
@@ -547,6 +583,21 @@ function mergedRows() {
   });
   const apiIds = new Set(apiRuns.map(r => r.id));
   runRecords.forEach(r => { if (!apiIds.has(r.id)) rows.push({ ...r, status: 'queued', conclusion: null }); });
+  // 本机执行记录：pending/claimed 视为进行中，done 成功，partial/error 失败
+  localRuns.forEach(l => {
+    const running = l.status === 'pending' || l.status === 'claimed';
+    rows.push({
+      id: l.id,
+      label: l.label,
+      count: (l.tasks || []).length || 1,
+      ts: l.ts,
+      kind: 'local',
+      localStatus: l.status,
+      localError: l.error || '',
+      status: running ? 'queued' : 'completed',
+      conclusion: running ? null : (l.status === 'done' ? 'success' : 'failure'),
+    });
+  });
   rows.sort((a, b) => b.ts - a.ts);
   const delSet = new Set(deletedRuns.map(String));
   return rows.filter(r => !delSet.has(String(r.id)));
@@ -639,16 +690,23 @@ function renderRunStatus() {
   box.innerHTML = '<div class="status-list">' + rows.map(r => {
     let icon;
     if (ACTIVE_STATES.has(r.status)) icon = '<span class="spinner"></span>';
+    else if (r.kind === 'local' && r.localStatus === 'partial') icon = '<span class="st-ico">⚠️</span>';
     else if (r.conclusion === 'success') icon = '<span class="st-ico">✔</span>';
     else if (r.conclusion === 'cancelled') icon = '<span class="st-ico">⏹</span>';
     else icon = '<span class="st-ico">❌</span>';
     const time = new Date(r.ts).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
-    const reason = failText(r);
+    const reason = r.kind === 'local'
+      ? (r.localError ? '执行失败：' + r.localError : (r.localStatus === 'partial' ? '部分任务失败，详见本机日志' : ''))
+      : failText(r);
     const reasonHtml = reason ? `<div class="st-err">${esc(reason)}</div>` : '';
     const warn = warnText(r);
     const warnHtml = warn ? `<div class="st-warn">${esc(warn)}</div>` : '';
     let labelHtml;
-    if (r.status === 'completed' && r.conclusion === 'success') {
+    if (r.kind === 'local') {
+      const parts = String(r.label || '').split('|').map(s => s.trim()).filter(Boolean);
+      labelHtml = `<div class="st-btns">${parts.map(p => `<span class="st-btn" style="cursor:default;">${esc(p)}</span>`).join('')}</div>`
+        + '<div class="hint" style="margin-top:2px;">本机执行</div>';
+    } else if (r.status === 'completed' && r.conclusion === 'success') {
       // 把 label 按 " | " 拆成单独任务名，各自是一个独立矩形按钮
       const parts = r.label.split('|').map(s => s.trim()).filter(Boolean);
       const btns = parts.map(p => {
@@ -662,7 +720,7 @@ function renderRunStatus() {
     return `<div class="swipe-row" data-id="${esc(String(r.id))}" data-label="${esc(r.label)}" data-time="${time}"><button type="button" class="swipe-del">删</button><div class="status-row swipe-content">${icon}<div class="st-main">${labelHtml}${reasonHtml}${warnHtml}</div><span class="st-time">${time}</span></div></div>`;
   }).join('') + '</div>';
   // 给渲染出的每个矩形按钮绑定点击跳转
-  box.querySelectorAll('.st-btn').forEach(b => b.addEventListener('click', () => {
+  box.querySelectorAll('button.st-btn').forEach(b => b.addEventListener('click', () => {
     const u = b.dataset.href; if (u) location.href = u;
   }));
   // 左滑手势 + 删除按钮
@@ -777,6 +835,8 @@ $('confirmOk').onclick = () => {
     LS.set('deleted_runs', JSON.stringify(deletedRuns.slice(-100)));
     runRecords = runRecords.filter(r => String(r.id) !== String(pendingDeleteId));
     saveRecords();
+    localRuns = localRuns.filter(r => String(r.id) !== String(pendingDeleteId));
+    saveLocalRuns();
   }
   pendingDeleteId = null;
   $('confirmMask').classList.add('hide');
@@ -842,6 +902,7 @@ $('restoreRuns').onclick = async () => {
 async function pollStatus() {
   if (!LS.get('token')) return;
   try {
+    await pollLocalRuns();
     await fetchRuns();
     await loadRunAnnotations(mergedRows());
     renderRunStatus();
