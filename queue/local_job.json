@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "20261209-221403-cz0x",
-    "status": "pending",
+    "status": "claimed",
     "mode": "manual",
     "source": "console",
     "created_at": "2026-12-09T14:14:03.383Z",
@@ -17,6 +17,8 @@
         "frame_selector": ""
       }
     ],
-    "label": "霸中霸 | 青龙阁"
+    "label": "霸中霸 | 青龙阁",
+    "claimed_at": "2026-12-09T22:14:07",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
