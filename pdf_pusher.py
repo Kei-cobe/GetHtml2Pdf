@@ -735,6 +735,7 @@ async def async_main() -> int:
     channels = load_channels(args.config)
 
     failures = []
+    failed_tasks = []
     pdf_count = 0
     preview_root = None
     preview_manifest = []
@@ -762,6 +763,7 @@ async def async_main() -> int:
                         failures.extend(f"{task.name}：{error}" for error in await asyncio.to_thread(deliver_pdf, result, channels))
                 except Exception as exc:
                     logging.exception("任务失败：%s", task.name)
+                    failed_tasks.append(task)
                     failures.append(f"{task.name}：{humanize_failure(exc)}")
         finally:
             await browser.close()
@@ -771,6 +773,27 @@ async def async_main() -> int:
             json.dumps(preview_manifest, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         logging.info("网页预览图清单已写入：%d 个任务", len(preview_manifest))
+
+    # 记录本次无头抓取失败的任务，供本地有头浏览器兜底
+    fallback_path = Path(__file__).with_name("fallback.json")
+    fallback_payload = {
+        "generated_at": datetime.now(TIMEZONE).isoformat(timespec="seconds"),
+        "run_id": os.getenv("GITHUB_RUN_ID", ""),
+        "tasks": [
+            {
+                "name": task.name,
+                "url": task.url,
+                "frame_selector": task.frame_selector or "",
+                "remove_selectors": list(task.remove_selectors),
+            }
+            for task in failed_tasks
+        ],
+    }
+    fallback_path.write_text(
+        json.dumps(fallback_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    if failed_tasks:
+        logging.warning("已记录 %d 个失败任务到 fallback.json，可用本地有头模式兜底", len(failed_tasks))
 
     if failures:
         for item in failures:
