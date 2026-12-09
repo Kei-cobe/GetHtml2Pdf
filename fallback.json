@@ -1,5 +1,12 @@
 {
-  "generated_at": "",
-  "run_id": "",
-  "tasks": []
+  "generated_at": "2026-12-09T18:35:04+08:00",
+  "run_id": "48281791332",
+  "tasks": [
+    {
+      "name": "金算盘",
+      "url": "https://tzdy.3405a.app:2852/news/app/am.html",
+      "frame_selector": "",
+      "remove_selectors": []
+    }
+  ]
 }
