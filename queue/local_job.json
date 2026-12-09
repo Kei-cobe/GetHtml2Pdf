@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "20261209-201048-nq06",
-    "status": "pending",
+    "status": "claimed",
     "mode": "manual",
     "source": "console",
     "label": "金算盘",
@@ -12,6 +12,8 @@
         "url": "https://tzdy.3405a.app:2852/news/app/am.html",
         "frame_selector": ""
       }
-    ]
+    ],
+    "claimed_at": "2026-12-09T20:27:05",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
