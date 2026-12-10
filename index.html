@@ -516,6 +516,36 @@ async function pollLocalRuns() {
   if (changed) { saveLocalRuns(); renderRunStatus(); }
 }
 
+// 从仓库 queue/local_job.json 同步本机执行记录：定时任务由 Action 后端直接写入队列，
+// 浏览器 localStorage.localRuns 里没有这条，需要主动拉取补登，否则任务列表不显示。
+async function syncLocalJobFromRepo() {
+  let data;
+  try { data = await gh('GET', '/contents/queue/local_job.json'); } catch (e) { return false; }
+  let job = null;
+  try { job = JSON.parse(b64decodeUnicode(data.content || '{}')).job; } catch (e) { return false; }
+  if (!job || !job.id) return false;
+  if (!isToday(job.created_at)) return false; // 只补登今日任务，避免历史记录反复出现
+  const ts = new Date(job.created_at).getTime();
+  const entry = {
+    id: job.id,
+    label: job.label || '',
+    tasks: Array.isArray(job.tasks) ? job.tasks.map(t => t.name) : [],
+    ts: isNaN(ts) ? Date.now() : ts,
+    status: job.status || 'pending',
+    error: job.error || '',
+  };
+  const idx = localRuns.findIndex(r => r.id === job.id);
+  let changed = false;
+  if (idx >= 0) {
+    const cur = localRuns[idx];
+    if (cur.status !== entry.status || cur.error !== entry.error) { localRuns[idx] = entry; changed = true; }
+  } else {
+    localRuns.push(entry); changed = true;
+  }
+  if (changed) { saveLocalRuns(); }
+  return changed;
+}
+
 function toast(msg, isErr) {
   const el = $('toast');
   if (!el) return;
@@ -902,6 +932,7 @@ $('restoreRuns').onclick = async () => {
 async function pollStatus() {
   if (!LS.get('token')) return;
   try {
+    await syncLocalJobFromRepo(); // 先把 Action 写入的本机任务补登进列表
     await pollLocalRuns();
     await fetchRuns();
     await loadRunAnnotations(mergedRows());
