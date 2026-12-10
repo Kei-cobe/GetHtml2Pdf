@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "20261210-205921-m7bb",
-    "status": "pending",
+    "status": "claimed",
     "mode": "manual",
     "source": "console",
     "created_at": "2026-12-10T12:59:21.182Z",
@@ -12,6 +12,8 @@
         "frame_selector": ""
       }
     ],
-    "label": "霸中霸"
+    "label": "霸中霸",
+    "claimed_at": "2026-12-10T20:59:26",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
