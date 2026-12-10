@@ -1,21 +1,22 @@
 {
   "job": {
-    "id": "20261210-211609-30bl",
-    "status": "done",
+    "id": "20261210-212647-xctl",
+    "status": "pending",
     "mode": "manual",
     "source": "console",
-    "created_at": "2026-12-10T13:16:09.642Z",
+    "created_at": "2026-12-10T13:26:47.379Z",
     "tasks": [
+      {
+        "name": "青龙阁",
+        "url": "https://yyaass13122.13122gg.app:41308/ok.html#1368",
+        "frame_selector": ""
+      },
       {
         "name": "霸中霸",
         "url": "https://6et293804804.804804gd.app:14729/ok.html",
         "frame_selector": ""
       }
     ],
-    "label": "霸中霸",
-    "claimed_at": "2026-12-10T21:16:23",
-    "host": "DESKTOP-9Q9QKT3",
-    "error": "",
-    "finished_at": "2026-12-10T21:17:01"
+    "label": "青龙阁 | 霸中霸"
   }
 }
