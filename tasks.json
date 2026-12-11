@@ -19,14 +19,14 @@
       "url": "https://tzdy.3405a.app:2852/news/app/am.html",
       "frame_selector": "",
       "enabled": true,
-      "local": true
+      "local": false
     },
     {
       "name": "开心果导航",
       "url": "https://wwasawsdas.220040ldvvc4.top:46983/baidu/",
       "frame_selector": "",
       "enabled": true,
-      "local": true
+      "local": false
     },
     {
       "name": "必胜客",
@@ -39,7 +39,7 @@
       "name": "霸中霸",
       "url": "https://6et293804804.804804gd.app:14729/ok.html",
       "frame_selector": "",
-      "enabled": true,
+      "enabled": false,
       "local": true
     },
     {
