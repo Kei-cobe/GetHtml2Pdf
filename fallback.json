@@ -1,7 +1,13 @@
 {
-  "generated_at": "2026-12-11T18:34:52+08:00",
-  "run_id": "48764253446",
+  "generated_at": "2026-12-11T20:37:49+08:00",
+  "run_id": "48782973371",
   "tasks": [
+    {
+      "name": "凤凰天机",
+      "url": "https://fenghuangtianji-jiulianjie4.lkhjgfd.app/#4",
+      "frame_selector": "iframe[src*='yjjy/ziliao.html']",
+      "remove_selectors": []
+    },
     {
       "name": "金算盘",
       "url": "https://tzdy.3405a.app:2852/news/app/am.html",
