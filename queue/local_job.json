@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "48782973371-20261211203749",
-    "status": "pending",
+    "status": "claimed",
     "mode": "fallback",
     "source": "action",
     "label": "凤凰天机、金算盘",
@@ -17,6 +17,8 @@
         "url": "https://tzdy.3405a.app:2852/news/app/am.html",
         "frame_selector": ""
       }
-    ]
+    ],
+    "claimed_at": "2026-12-11T21:15:19",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
