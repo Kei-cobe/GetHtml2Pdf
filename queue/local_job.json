@@ -1,21 +1,17 @@
 {
   "job": {
-    "id": "20261210-214400-98um",
-    "status": "done",
-    "mode": "manual",
-    "source": "console",
-    "created_at": "2026-12-10T13:44:00.124Z",
+    "id": "48764253446-20261211183452",
+    "status": "pending",
+    "mode": "fallback",
+    "source": "action",
+    "label": "金算盘",
+    "created_at": "2026-12-11T18:34:52+08:00",
     "tasks": [
       {
-        "name": "青龙阁",
-        "url": "https://yyaass13122.13122gg.app:41308/ok.html",
+        "name": "金算盘",
+        "url": "https://tzdy.3405a.app:2852/news/app/am.html",
         "frame_selector": ""
       }
-    ],
-    "label": "青龙阁",
-    "claimed_at": "2026-12-10T21:44:08",
-    "host": "DESKTOP-9Q9QKT3",
-    "error": "",
-    "finished_at": "2026-12-10T21:45:19"
+    ]
   }
 }
