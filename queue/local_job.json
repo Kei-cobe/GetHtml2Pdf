@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "48782973371-20261211203749",
-    "status": "claimed",
+    "status": "done",
     "mode": "fallback",
     "source": "action",
     "label": "凤凰天机、金算盘",
@@ -19,6 +19,8 @@
       }
     ],
     "claimed_at": "2026-12-11T21:15:19",
-    "host": "DESKTOP-9Q9QKT3"
+    "host": "DESKTOP-9Q9QKT3",
+    "error": "",
+    "finished_at": "2026-12-11T21:23:04"
   }
 }
