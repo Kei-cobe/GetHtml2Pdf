@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "48963491501-20261212183458",
-    "status": "claimed",
+    "status": "done",
     "mode": "fallback",
     "source": "action",
     "label": "金算盘",
@@ -14,6 +14,8 @@
       }
     ],
     "claimed_at": "2026-12-12T18:34:59",
-    "host": "DESKTOP-9Q9QKT3"
+    "host": "DESKTOP-9Q9QKT3",
+    "error": "",
+    "finished_at": "2026-12-12T18:36:53"
   }
 }
