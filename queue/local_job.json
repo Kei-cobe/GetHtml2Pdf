@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "49098564867-20261213183221",
-    "status": "pending",
+    "status": "claimed",
     "mode": "fallback",
     "source": "action",
     "label": "金算盘、开心果导航、霸中霸",
@@ -22,6 +22,8 @@
         "url": "https://6et293804804.804804gd.app:14729/ok.html",
         "frame_selector": ""
       }
-    ]
+    ],
+    "claimed_at": "2026-12-13T18:32:58",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
