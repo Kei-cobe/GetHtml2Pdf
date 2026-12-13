@@ -48,6 +48,13 @@
       "frame_selector": "",
       "enabled": false,
       "local": true
+    },
+    {
+      "name": "一家亲",
+      "url": "https://6tkiyy49149.49167gg.app:42690/ok.html#G5",
+      "frame_selector": "",
+      "enabled": true,
+      "local": false
     }
   ]
 }
