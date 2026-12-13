@@ -205,6 +205,37 @@ async def find_content_frame_url(page: Page, selector: str | None) -> str | None
     return None
 
 
+async def find_shell_frame_url(page: Page) -> str | None:
+    """找出「全屏壳 iframe」：整页只有一个 iframe 且几乎铺满视口。
+
+    壳页→壳页→正文 的嵌套跳转里，壳页自身只有一屏高，
+    必须一路跟进到最里层才是真正的正文页。
+    """
+    try:
+        iframes = await page.evaluate(
+            """() => {
+                const vw = innerWidth, vh = innerHeight;
+                return Array.from(document.querySelectorAll('iframe[src]')).map(el => {
+                    const r = el.getBoundingClientRect();
+                    return {src: el.src, w: r.width, h: r.height, t: r.top, l: r.left, vw, vh};
+                });
+            }"""
+        )
+    except Exception:
+        return None
+    if len(iframes) != 1:
+        return None
+    f = iframes[0]
+    if (
+        f.get("w", 0) >= 0.95 * f.get("vw", 1)
+        and f.get("h", 0) >= 0.9 * f.get("vh", 1)
+        and f.get("t", 0) <= 2
+        and f.get("l", 0) <= 2
+    ):
+        return f.get("src") or None
+    return None
+
+
 async def auto_scroll(page: Page) -> None:
     previous_height = -1
     stable_rounds = 0
@@ -479,10 +510,23 @@ async def capture_pdf(
         await page.emulate_media(media="screen")
         logging.info("开始抓取：%s", task.name)
         await navigate(page, task.url)
-        frame_url = await find_content_frame_url(page, task.frame_selector)
-        if frame_url:
-            frame_url = with_fragment(frame_url, task.url)
-            logging.info("已定位主内容 iframe（含跨域跳转壳页），改为直接打印其内容：%s", frame_url)
+        # 逐层跟进 iframe：这类镜像站常见「壳页 → 壳页 → 正文」多层嵌套，
+        # 只跟进一层会停在中间那层框架页（PDF 里只有头部栏目，没有正文）。
+        visited = {page.url.split("#")[0].rstrip("/")}
+        for hop in range(3):
+            frame_url = (
+                await find_content_frame_url(page, task.frame_selector)
+                if hop == 0
+                else await find_shell_frame_url(page)
+            )
+            if not frame_url:
+                break
+            frame_url = with_fragment(frame_url, task.url) if hop == 0 else frame_url
+            key = frame_url.split("#")[0].rstrip("/")
+            if key in visited:
+                break
+            visited.add(key)
+            logging.info("第 %s 层 iframe，改为直接打印其内容：%s", hop + 1, frame_url)
             await navigate(page, frame_url)
         await prepare_document(page, task)
         pdf_path = safe_pdf_path(output_dir, task)
