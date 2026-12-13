@@ -1,10 +1,10 @@
 {
   "job": {
-    "id": "20261213-185224-l1wq",
-    "status": "done",
+    "id": "20261213-191338-wvaw",
+    "status": "pending",
     "mode": "manual",
     "source": "console",
-    "created_at": "2026-12-13T10:52:24.912Z",
+    "created_at": "2026-12-13T11:13:38.083Z",
     "tasks": [
       {
         "name": "金算盘",
@@ -12,10 +12,6 @@
         "frame_selector": ""
       }
     ],
-    "label": "金算盘",
-    "claimed_at": "2026-12-13T18:52:52",
-    "host": "DESKTOP-9Q9QKT3",
-    "error": "",
-    "finished_at": "2026-12-13T18:56:46"
+    "label": "金算盘"
   }
 }
