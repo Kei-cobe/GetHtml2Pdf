@@ -123,6 +123,14 @@ def same_origin(first: str, second: str) -> bool:
         return False
 
 
+def with_fragment(dst: str, src: str) -> str:
+    """把原始网址的 #锚点 带到 iframe 地址上（部分站点靠 hash 选择栏目/期次）。"""
+    frag = urlsplit(src).fragment
+    if not frag or urlsplit(dst).fragment:
+        return dst
+    return dst + "#" + frag
+
+
 async def wait_for_load(page: Page) -> None:
     try:
         await page.wait_for_load_state("load", timeout=30_000)
@@ -151,16 +159,21 @@ async def find_content_frame_url(page: Page, selector: str | None) -> str | None
         return frame_url
 
     viewport_height = page.viewport_size["height"] if page.viewport_size else 800
+    viewport_width = page.viewport_size["width"] if page.viewport_size else 1280
     candidates: list[tuple[int, str]] = []
+    cross_candidates: list[str] = []
     for element in await page.query_selector_all("iframe[src]"):
         src = await element.get_attribute("src")
         if not src:
             continue
         frame_url = urljoin(page.url, src)
-        if not same_origin(page.url, frame_url):
-            continue
         box = await element.bounding_box()
         if not box or box["width"] < 300:
+            continue
+        if not same_origin(page.url, frame_url):
+            # 跨域 iframe 读不到内部高度，只按占屏面积收作兜底候选
+            if box["width"] * box["height"] >= 0.4 * viewport_width * viewport_height:
+                cross_candidates.append(frame_url)
             continue
         content_height = int(box["height"])
         frame = await element.content_frame()
@@ -174,7 +187,22 @@ async def find_content_frame_url(page: Page, selector: str | None) -> str | None
                 pass
         if content_height >= max(1_200, int(viewport_height * 1.5)):
             candidates.append((int(content_height * box["width"]), frame_url))
-    return max(candidates)[1] if candidates else None
+    if candidates:
+        return max(candidates)[1]
+
+    # 兜底：跳转壳页——壳页自身只有一屏高，正文放在跨域大 iframe 里，
+    # 打印壳页永远只有第一页。仅在父页面确实很矮且只有一个占屏大 iframe 时跟进。
+    if len(cross_candidates) == 1:
+        parent_height = await page.evaluate(
+            "() => { const se=document.scrollingElement||document.documentElement;"
+            " return Math.ceil(se ? se.scrollHeight : 0); }"
+        )
+        if int(parent_height or 0) <= viewport_height * 1.5:
+            logging.info(
+                "父页面高度仅 %s px，正文疑似在跨域 iframe 中：%s", parent_height, cross_candidates[0]
+            )
+            return cross_candidates[0]
+    return None
 
 
 async def auto_scroll(page: Page) -> None:
@@ -453,7 +481,8 @@ async def capture_pdf(
         await navigate(page, task.url)
         frame_url = await find_content_frame_url(page, task.frame_selector)
         if frame_url:
-            logging.info("已定位同源主内容 iframe，改为完整打印其内容")
+            frame_url = with_fragment(frame_url, task.url)
+            logging.info("已定位主内容 iframe（含跨域跳转壳页），改为直接打印其内容：%s", frame_url)
             await navigate(page, frame_url)
         await prepare_document(page, task)
         pdf_path = safe_pdf_path(output_dir, task)
