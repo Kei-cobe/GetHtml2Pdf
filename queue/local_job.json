@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "20261213-184545-o86u",
-    "status": "pending",
+    "status": "claimed",
     "mode": "manual",
     "source": "console",
     "created_at": "2026-12-13T10:45:45.465Z",
@@ -12,6 +12,8 @@
         "frame_selector": ""
       }
     ],
-    "label": "开心果导航"
+    "label": "开心果导航",
+    "claimed_at": "2026-12-13T18:46:00",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
