@@ -1,31 +1,17 @@
 {
   "job": {
-    "id": "49098564867-20261213183221",
-    "status": "done",
-    "mode": "fallback",
-    "source": "action",
-    "label": "金算盘、开心果导航、霸中霸",
-    "created_at": "2026-12-13T18:32:21+08:00",
+    "id": "20261213-184307-lpi5",
+    "status": "pending",
+    "mode": "manual",
+    "source": "console",
+    "created_at": "2026-12-13T10:43:07.769Z",
     "tasks": [
       {
         "name": "金算盘",
-        "url": "https://tzdy.3405a.app:2852/news/app/am.html",
-        "frame_selector": ""
-      },
-      {
-        "name": "开心果导航",
-        "url": "https://wwasawsdas.220040ldvvc4.top:46983/baidu/",
-        "frame_selector": ""
-      },
-      {
-        "name": "霸中霸",
-        "url": "https://6et293804804.804804gd.app:14729/ok.html",
+        "url": "https://bunqg8691y.3405.jinfeng1.com/app/#1",
         "frame_selector": ""
       }
     ],
-    "claimed_at": "2026-12-13T18:32:58",
-    "host": "DESKTOP-9Q9QKT3",
-    "error": "",
-    "finished_at": "2026-12-13T18:36:48"
+    "label": "金算盘"
   }
 }
