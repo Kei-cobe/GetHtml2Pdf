@@ -1,11 +1,11 @@
 {
   "job": {
-    "id": "48974406454-20261212203222",
-    "status": "done",
+    "id": "49098564867-20261213183221",
+    "status": "pending",
     "mode": "fallback",
     "source": "action",
     "label": "金算盘、开心果导航、霸中霸",
-    "created_at": "2026-12-12T20:32:22+08:00",
+    "created_at": "2026-12-13T18:32:21+08:00",
     "tasks": [
       {
         "name": "金算盘",
@@ -22,10 +22,6 @@
         "url": "https://6et293804804.804804gd.app:14729/ok.html",
         "frame_selector": ""
       }
-    ],
-    "claimed_at": "2026-12-12T20:32:27",
-    "host": "DESKTOP-9Q9QKT3",
-    "error": "",
-    "finished_at": "2026-12-12T20:37:15"
+    ]
   }
 }
