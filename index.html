@@ -83,8 +83,10 @@
     line-height: 1.3;
     cursor: pointer;
     width: auto;
+    max-width: 100%;
     text-align: left;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .status-row .st-btn:active { background: #dde5ff; transform: scale(.97); }
   .status-row .st-err { margin-top: 3px; color: var(--danger); font-size: 12px; white-space: normal; word-break: break-word; line-height: 1.35; }
@@ -587,11 +589,24 @@ function countFromLabel(text) {
   return Math.max(1, String(text || '').split('|').map(s => s.trim()).filter(Boolean).length);
 }
 
+// 云端执行的只有非本机任务；定时/批量运行时用它列出实际跑过的任务名
+function cloudTaskNames() {
+  return tasks.filter(t => t.enabled !== false && t.local !== true).map(t => t.name).filter(Boolean);
+}
+
+// 这些是"聚合标题"（不是具体任务名），需要用云端任务清单展开成逐个任务
+function isAggregateLabel(text) {
+  const t = String(text || '').trim();
+  return !t || t === '__ALL__' || t === '全部定时任务' || t === '定时任务（自动）' || t === '手动任务';
+}
+
 function mergedRows() {
   const localById = {};
   runRecords.forEach(r => { localById[r.id] = r; });
   const sent = readDispatches();
-  const enabledCount = Math.max(1, tasks.filter(t => t.enabled !== false).length);
+  const cloudNames = cloudTaskNames();
+  const cloudLabel = cloudNames.join(' | ');
+  const cloudCount = Math.max(1, cloudNames.length);
   const wfName = (cfg().workflow || '').replace(/\.ya?ml$/i, '');
   const rows = apiRuns.map(r => {
     const created = new Date(r.created_at).getTime();
@@ -599,13 +614,30 @@ function mergedRows() {
     const title = String(r.display_title || '').trim();
     const hasTitle = title && title !== '网页抓取并推送 PDF' && title !== wfName && title !== '手动任务';
     if (hasTitle) return { id: r.id, label: title, count: countFromLabel(title), status: r.status, conclusion: r.conclusion, ts: created };
-    if (rec) return { id: r.id, label: rec.label, count: rec.count, status: r.status, conclusion: r.conclusion, ts: rec.ts };
+    if (rec) {
+      const agg = isAggregateLabel(rec.label);
+      return {
+        id: r.id,
+        label: agg && cloudLabel ? cloudLabel : rec.label,
+        count: agg && cloudLabel ? cloudCount : rec.count,
+        status: r.status, conclusion: r.conclusion, ts: rec.ts,
+      };
+    }
     const near = sent.find(d => Math.abs(d.ts - created) < 180000);
-    if (near) return { id: r.id, label: labelFromText(near.key), count: countFromText(near.key), status: r.status, conclusion: r.conclusion, ts: created };
+    if (near) {
+      const nearLabel = labelFromText(near.key);
+      const agg = isAggregateLabel(nearLabel);
+      return {
+        id: r.id,
+        label: agg && cloudLabel ? cloudLabel : nearLabel,
+        count: agg && cloudLabel ? cloudCount : countFromText(near.key),
+        status: r.status, conclusion: r.conclusion, ts: created,
+      };
+    }
     return {
       id: r.id,
-      label: r.event === 'schedule' ? '定时任务（自动）' : '手动任务',
-      count: r.event === 'schedule' ? enabledCount : 1,
+      label: cloudLabel || (r.event === 'schedule' ? '定时任务（自动）' : '手动任务'),
+      count: cloudLabel ? cloudCount : 1,
       status: r.status,
       conclusion: r.conclusion,
       ts: created,
@@ -733,9 +765,10 @@ function renderRunStatus() {
     const warnHtml = warn ? `<div class="st-warn">${esc(warn)}</div>` : '';
     let labelHtml;
     if (r.kind === 'local') {
-      const parts = String(r.label || '').split('|').map(s => s.trim()).filter(Boolean);
-      labelHtml = `<div class="st-btns">${parts.map(p => `<span class="st-btn" style="cursor:default;">${esc(p)}</span>`).join('')}</div>`
-        + '<div class="hint" style="margin-top:2px;">本机执行</div>';
+      // 本机执行没有云端图片预览，只列任务名（纯文字，不用按钮），并标注「本地执行」
+      const parts = String(r.label || '').split(/[|、]/).map(s => s.trim()).filter(Boolean);
+      labelHtml = `<div class="st-label">${esc(parts.join('、'))}</div>`
+        + '<div class="hint" style="margin-top:2px;">本地执行</div>';
     } else if (r.status === 'completed' && r.conclusion === 'success') {
       // 把 label 按 " | " 拆成单独任务名，各自是一个独立矩形按钮
       const parts = r.label.split('|').map(s => s.trim()).filter(Boolean);
