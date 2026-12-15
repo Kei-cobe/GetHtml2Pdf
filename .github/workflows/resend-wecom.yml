@@ -1,0 +1,95 @@
+name: 重发 PDF 到企业微信
+
+# 一次性工具：把某次运行已上传的 Artifact 里的 PDF 重新发到企业微信群
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 运行 ID（Artifact 所属，如 49540346308）
+        required: true
+      task:
+        description: 只发文件名包含该关键字的 PDF（留空 = 全部）
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  resend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下载该次运行的 Artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh run download "${{ inputs.run_id }}" --repo "${{ github.repository }}" \
+            -n "webpage-pdf-${{ inputs.run_id }}" -D art
+          find art -type f -name '*.pdf' -printf '%p  %s bytes\n'
+
+      - name: 上传并发送到企业微信
+        env:
+          WECOM_WEBHOOK_KEY: ${{ secrets.WECOM_WEBHOOK_KEY }}
+          TASK_FILTER: ${{ inputs.task }}
+        run: |
+          python - <<'PY'
+          import glob, os, sys, time
+          import requests
+
+          key = os.environ.get("WECOM_WEBHOOK_KEY", "").strip()
+          if not key:
+              print("缺少 WECOM_WEBHOOK_KEY 密钥")
+              sys.exit(1)
+
+          flt = (os.environ.get("TASK_FILTER") or "").strip()
+          files = sorted(glob.glob("art/**/*.pdf", recursive=True))
+          if flt:
+              files = [f for f in files if flt in os.path.basename(f)]
+          if not files:
+              print("没有匹配的 PDF")
+              sys.exit(1)
+
+          UP = "https://qyapi.weixin.qq.com/cgi-bin/webhook/upload_media"
+          SEND = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send"
+
+          for path in files:
+              name = os.path.basename(path)
+              print(f"待发送：{name}（{os.path.getsize(path) / 1048576:.1f} MB）")
+              media_id = None
+              for attempt in range(1, 4):
+                  try:
+                      with open(path, "rb") as fh:
+                          resp = requests.post(
+                              UP,
+                              params={"key": key, "type": "file"},
+                              files={"media": (name, fh, "application/pdf")},
+                              timeout=240,
+                          )
+                      data = resp.json()
+                      print(f"  上传返回：errcode={data.get('errcode')} errmsg={data.get('errmsg')}")
+                      if data.get("errcode") == 0 and data.get("media_id"):
+                          media_id = data["media_id"]
+                          break
+                  except requests.RequestException as exc:
+                      print(f"  上传网络失败：{type(exc).__name__}（第 {attempt} 次）")
+                  time.sleep(5 * attempt)
+
+              if not media_id:
+                  print(f"上传失败：{name}")
+                  sys.exit(1)
+
+              resp = requests.post(
+                  SEND,
+                  params={"key": key},
+                  json={"msgtype": "file", "file": {"media_id": media_id}},
+                  timeout=60,
+              )
+              result = resp.json()
+              print(f"  发送返回：errcode={result.get('errcode')} errmsg={result.get('errmsg')}")
+              if result.get("errcode") != 0:
+                  sys.exit(1)
+
+          print("全部发送完成")
+          PY
