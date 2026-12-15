@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "20261215-193116-kkqc",
-    "status": "pending",
+    "status": "claimed",
     "mode": "manual",
     "source": "console",
     "created_at": "2026-12-15T11:31:16.063Z",
@@ -12,6 +12,8 @@
         "frame_selector": ""
       }
     ],
-    "label": "一家亲"
+    "label": "一家亲",
+    "claimed_at": "2026-12-15T19:31:25",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
