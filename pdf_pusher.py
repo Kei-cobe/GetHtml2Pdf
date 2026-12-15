@@ -642,11 +642,15 @@ def send_qq_email(result: CaptureResult) -> None:
         logging.info("QQ 邮件下载通知已发送")
 
 
-def wecom_request(url: str, **kwargs: Any) -> dict[str, Any]:
+class WeComNetworkError(RuntimeError):
+    """企业微信网络层失败（超时 / 连接中断），可安全重试。"""
+
+
+def wecom_request(url: str, *, timeout: int = 60, **kwargs: Any) -> dict[str, Any]:
     try:
-        response = requests.post(url, timeout=60, **kwargs)
+        response = requests.post(url, timeout=timeout, **kwargs)
     except requests.RequestException as exc:
-        raise RuntimeError(f"企业微信网络请求失败：{type(exc).__name__}") from None
+        raise WeComNetworkError(f"企业微信网络请求失败：{type(exc).__name__}") from None
     try:
         payload = response.json()
     except ValueError:
@@ -669,13 +673,26 @@ def send_wecom_pdf(result: CaptureResult) -> None:
     key = os.environ["WECOM_WEBHOOK_KEY"]
     upload_url = "https://qyapi.weixin.qq.com/cgi-bin/webhook/upload_media"
     try:
-        with result.pdf_path.open("rb") as file:
-            payload = wecom_request(
-                upload_url,
-                params={"key": key, "type": "file"},
-                files={"media": (result.pdf_path.name, file, "application/pdf")},
-            )
-        media_id = payload.get("media_id")
+        # 大文件（10MB 级）从 GitHub 美国机房上传到 qyapi 常超过 60 秒，
+        # 单次调用容易超时/连接被重置；这里给足超时并重试 3 次
+        media_id = None
+        for attempt in range(1, 4):
+            try:
+                with result.pdf_path.open("rb") as file:
+                    payload = wecom_request(
+                        upload_url,
+                        timeout=180,
+                        params={"key": key, "type": "file"},
+                        files={"media": (result.pdf_path.name, file, "application/pdf")},
+                    )
+                media_id = payload.get("media_id")
+                break
+            except WeComNetworkError as exc:
+                if attempt == 3:
+                    raise
+                wait = 5 * attempt
+                logging.warning("%s，%d 秒后重试上传（%d/3）", exc, wait, attempt)
+                time.sleep(wait)
         if not media_id:
             raise RuntimeError("企业微信未返回 media_id")
         wecom_request(
