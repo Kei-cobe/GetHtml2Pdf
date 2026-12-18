@@ -36,24 +36,10 @@
       "local": false
     },
     {
-      "name": "霸中霸",
-      "url": "https://6et293804804.804804gd.app:14729/ok.html",
-      "frame_selector": "",
-      "enabled": true,
-      "local": true
-    },
-    {
       "name": "青龙阁",
       "url": "https://yyaass13122.13122gg.app:41308/ok.html",
       "frame_selector": "",
       "enabled": false,
-      "local": true
-    },
-    {
-      "name": "一家亲",
-      "url": "https://6tkiyy49149.49167gg.app:42690/ok.html#G5",
-      "frame_selector": "",
-      "enabled": true,
       "local": true
     }
   ]
