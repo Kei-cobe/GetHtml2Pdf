@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "20261218-221601-s3nh",
-    "status": "pending",
+    "status": "claimed",
     "mode": "manual",
     "source": "console",
     "created_at": "2026-12-18T14:16:01.067Z",
@@ -12,6 +12,8 @@
         "frame_selector": ""
       }
     ],
-    "label": "青龙阁"
+    "label": "青龙阁",
+    "claimed_at": "2026-12-18T22:16:13",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
