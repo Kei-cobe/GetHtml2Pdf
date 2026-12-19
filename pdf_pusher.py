@@ -720,7 +720,7 @@ def delivery_label(result: CaptureResult) -> str:
 
 
 def _split_and_save(image: Image.Image, out_dir: Path, stem: str,
-                    max_bytes: int, max_parts: int) -> list[Path]:
+                    max_bytes: int, max_parts: int, quality: int) -> list[Path]:
     """把整张长图按 1..max_parts 张切分，全部满足体积上限才返回。"""
     total_h = image.height
     for parts in range(1, max_parts + 1):
@@ -734,7 +734,7 @@ def _split_and_save(image: Image.Image, out_dir: Path, stem: str,
                 break
             path = out_dir / f"{stem}-{index + 1}.jpg"
             crop = image.crop((0, top, image.width, bottom))
-            crop.save(path, "JPEG", quality=80, optimize=True)
+            crop.save(path, "JPEG", quality=quality, optimize=True)
             crop.close()
             if path.stat().st_size > max_bytes:
                 ok = False
@@ -749,10 +749,11 @@ def _split_and_save(image: Image.Image, out_dir: Path, stem: str,
 
 def build_long_images(segments: list[Path], out_dir: Path, stem: str,
                       max_bytes: int = WECOM_IMAGE_MAX_BYTES,
-                      max_parts: int = 3) -> list[Path]:
-    """把分段预览图拼成长图，按清晰度优先切成 1-3 张，每张压进企业微信图片上限。
+                      max_parts: int = 3, max_width: int = 1440,
+                      qualities: tuple[int, ...] = (82, 70, 60)) -> list[Path]:
+    """把分段预览图拼成长图，优先保清晰度切成 1-3 张，每张压进企业微信图片上限。
 
-    先保证原尺寸（文字可读），单张超限就多切几张；切到 3 张仍超限才等比缩小。
+    优先降 JPEG 质量、其次才等比缩小；宽度上限 1440（截图是 2 倍 DPI，2560 宽纯属浪费）。
     """
     images = []
     try:
@@ -772,26 +773,29 @@ def build_long_images(segments: list[Path], out_dir: Path, stem: str,
             image.close()
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    scale = 1.0
+    scale = min(1.0, max_width / canvas.width)
     while True:
         current = canvas
-        if scale < 1.0:
+        if scale < 0.999:
             size = (max(320, int(canvas.width * scale)), max(320, int(canvas.height * scale)))
             current = canvas.resize(size, Image.LANCZOS)
         try:
-            paths = _split_and_save(current, out_dir, stem, max_bytes, max_parts)
+            for quality in qualities:
+                paths = _split_and_save(current, out_dir, stem, max_bytes, max_parts, quality)
+                if paths:
+                    logging.info(
+                        "推送图片：%d 张（宽 %d，质量 %d，缩放 %.0f%%），合计 %.1f MB",
+                        len(paths),
+                        current.width,
+                        quality,
+                        scale * 100,
+                        sum(path.stat().st_size for path in paths) / 1_048_576,
+                    )
+                    canvas.close()
+                    return paths
         finally:
             if current is not canvas:
                 current.close()
-        if paths:
-            canvas.close()
-            logging.info(
-                "推送图片：%d 张（缩放 %.0f%%），合计 %.1f MB",
-                len(paths),
-                scale * 100,
-                sum(path.stat().st_size for path in paths) / 1_048_576,
-            )
-            return paths
         if scale < 0.45:
             canvas.close()
             raise RuntimeError("图片压缩后仍超过企业微信图片上限")
