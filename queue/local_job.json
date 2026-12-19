@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "20261219-201300-4rre",
-    "status": "pending",
+    "status": "claimed",
     "mode": "manual",
     "source": "console",
     "created_at": "2026-12-19T12:13:00.256Z",
@@ -12,6 +12,8 @@
         "frame_selector": ""
       }
     ],
-    "label": "金算盘"
+    "label": "金算盘",
+    "claimed_at": "2026-12-19T20:13:28",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
