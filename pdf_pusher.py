@@ -707,6 +707,9 @@ def send_wecom_pdf(result: CaptureResult) -> None:
         logging.info("企业微信下载通知已发送")
 
 
+WECOM_IMAGE_MAX_BYTES = 1_900_000  # 企业微信图片消息上限 2MB，留一点余量
+
+
 def delivery_label(result: CaptureResult) -> str:
     """推送文字用的标签：去掉 PDF 文件名末尾的随机哈希，如 开心果导航-20261219-194113。"""
     stem = result.pdf_path.stem
@@ -716,8 +719,41 @@ def delivery_label(result: CaptureResult) -> str:
     return stem
 
 
-def build_long_image(segments: list[Path], out_path: Path) -> Path:
-    """把分段预览图纵向拼成一张长图，并压到企业微信图片上限以内。"""
+def _split_and_save(image: Image.Image, out_dir: Path, stem: str,
+                    max_bytes: int, max_parts: int) -> list[Path]:
+    """把整张长图按 1..max_parts 张切分，全部满足体积上限才返回。"""
+    total_h = image.height
+    for parts in range(1, max_parts + 1):
+        part_h = -(-total_h // parts)  # 向上取整
+        paths: list[Path] = []
+        ok = True
+        for index in range(parts):
+            top = index * part_h
+            bottom = min(total_h, top + part_h)
+            if bottom <= top:
+                break
+            path = out_dir / f"{stem}-{index + 1}.jpg"
+            crop = image.crop((0, top, image.width, bottom))
+            crop.save(path, "JPEG", quality=80, optimize=True)
+            crop.close()
+            if path.stat().st_size > max_bytes:
+                ok = False
+                break
+            paths.append(path)
+        if ok and paths:
+            return paths
+        for path in paths:
+            path.unlink(missing_ok=True)
+    return []
+
+
+def build_long_images(segments: list[Path], out_dir: Path, stem: str,
+                      max_bytes: int = WECOM_IMAGE_MAX_BYTES,
+                      max_parts: int = 3) -> list[Path]:
+    """把分段预览图拼成长图，按清晰度优先切成 1-3 张，每张压进企业微信图片上限。
+
+    先保证原尺寸（文字可读），单张超限就多切几张；切到 3 张仍超限才等比缩小。
+    """
     images = []
     try:
         for path in segments:
@@ -735,34 +771,35 @@ def build_long_image(segments: list[Path], out_path: Path) -> Path:
         for image in images:
             image.close()
 
-    # 长图远超 2MB，按比例缩小直到塞进企业微信图片消息上限
+    out_dir.mkdir(parents=True, exist_ok=True)
     scale = 1.0
     while True:
         current = canvas
         if scale < 1.0:
             size = (max(320, int(canvas.width * scale)), max(320, int(canvas.height * scale)))
             current = canvas.resize(size, Image.LANCZOS)
-        current.save(out_path, "JPEG", quality=80, optimize=True)
-        if scale < 1.0:
-            current.close()
-        if out_path.stat().st_size <= WECOM_IMAGE_MAX_BYTES or scale < 0.45:
-            break
+        try:
+            paths = _split_and_save(current, out_dir, stem, max_bytes, max_parts)
+        finally:
+            if current is not canvas:
+                current.close()
+        if paths:
+            canvas.close()
+            logging.info(
+                "推送图片：%d 张（缩放 %.0f%%），合计 %.1f MB",
+                len(paths),
+                scale * 100,
+                sum(path.stat().st_size for path in paths) / 1_048_576,
+            )
+            return paths
+        if scale < 0.45:
+            canvas.close()
+            raise RuntimeError("图片压缩后仍超过企业微信图片上限")
         scale *= 0.85
-    canvas.close()
-    with Image.open(out_path) as saved:
-        saved_size = saved.size
-    logging.info(
-        "长图已生成：%s（%.1f MB，%s×%s）",
-        out_path.name,
-        out_path.stat().st_size / 1_048_576,
-        saved_size[0],
-        saved_size[1],
-    )
-    return out_path
 
 
-def send_wecom_text_and_image(key: str, result: CaptureResult, image_path: Path) -> None:
-    """先发一条文字（任务名-时间戳），再发一张长图，合起来算一次推送。"""
+def send_wecom_text_and_image(key: str, result: CaptureResult, image_paths: list[Path]) -> None:
+    """先发一条文字（任务名-时间戳），再依次发 1-3 张长图，合起来算一次推送。"""
     label = delivery_label(result)
     wecom_request(
         "https://qyapi.weixin.qq.com/cgi-bin/webhook/send",
@@ -770,60 +807,62 @@ def send_wecom_text_and_image(key: str, result: CaptureResult, image_path: Path)
         json={"msgtype": "markdown", "markdown": {"content": f"**{label}**\n来源：{result.task.url}"}},
     )
     upload_url = "https://qyapi.weixin.qq.com/cgi-bin/webhook/upload_media"
-    media_id = None
-    for attempt in range(1, 4):
-        try:
-            with image_path.open("rb") as file:
-                payload = wecom_request(
-                    upload_url,
-                    timeout=120,
-                    params={"key": key, "type": "image"},
-                    files={"media": (image_path.name, file, "image/jpeg")},
-                )
-            media_id = payload.get("media_id")
-            break
-        except WeComNetworkError as exc:
-            if attempt == 3:
-                raise
-            time.sleep(5 * attempt)
-            logging.warning("%s，重试上传图片（%d/3）", exc, attempt)
-    if not media_id:
-        raise RuntimeError("企业微信未返回图片 media_id")
-    wecom_request(
-        "https://qyapi.weixin.qq.com/cgi-bin/webhook/send",
-        params={"key": key},
-        json={"msgtype": "image", "image": {"media_id": media_id}},
-    )
-    logging.info("企业微信已发送文字 + 长图：%s", label)
+    for image_path in image_paths:
+        media_id = None
+        for attempt in range(1, 4):
+            try:
+                with image_path.open("rb") as file:
+                    payload = wecom_request(
+                        upload_url,
+                        timeout=120,
+                        params={"key": key, "type": "image"},
+                        files={"media": (image_path.name, file, "image/jpeg")},
+                    )
+                media_id = payload.get("media_id")
+                break
+            except WeComNetworkError as exc:
+                if attempt == 3:
+                    raise
+                time.sleep(5 * attempt)
+                logging.warning("%s，重试上传图片（%d/3）", exc, attempt)
+        if not media_id:
+            raise RuntimeError("企业微信未返回图片 media_id")
+        wecom_request(
+            "https://qyapi.weixin.qq.com/cgi-bin/webhook/send",
+            params={"key": key},
+            json={"msgtype": "image", "image": {"media_id": media_id}},
+        )
+    logging.info("企业微信已发送文字 + %d 张图片：%s", len(image_paths), label)
 
 
-def build_image_email(result: CaptureResult, sender: str, recipients: list[str], image_path: Path) -> EmailMessage:
+def build_image_email(result: CaptureResult, sender: str, recipients: list[str],
+                      image_paths: list[Path]) -> EmailMessage:
     message = EmailMessage()
     message["From"] = sender
     message["To"] = ", ".join(recipients)
     message["Date"] = formatdate(localtime=True)
     message["Subject"] = delivery_label(result)
-    message.set_content(f"任务：{result.task.name}\n来源：{result.task.url}\n长图见附件。\n")
-    with image_path.open("rb") as file:
-        message.add_attachment(file.read(), maintype="image", subtype="jpeg", filename=image_path.name)
+    message.set_content(f"任务：{result.task.name}\n来源：{result.task.url}\n共 {len(image_paths)} 张图片，见附件。\n")
+    for image_path in image_paths:
+        with image_path.open("rb") as file:
+            message.add_attachment(file.read(), maintype="image", subtype="jpeg", filename=image_path.name)
     return message
 
 
-def send_qq_email_image(result: CaptureResult, image_path: Path) -> None:
+def send_qq_email_image(result: CaptureResult, image_paths: list[Path]) -> None:
     username = os.environ["QQ_SMTP_USERNAME"]
     auth_code = os.environ["QQ_SMTP_AUTH_CODE"]
     recipients = parse_recipients(os.environ["QQ_EMAIL_TO"])
     if not recipients:
         logging.info("QQ_EMAIL_TO 未填写有效邮箱地址（当前为占位），跳过邮件推送")
         return
-    smtp_send_with_retry(build_image_email(result, username, recipients, image_path), username, auth_code)
-    logging.info("QQ 邮件（文字标题 + 长图附件）已发送")
+    smtp_send_with_retry(build_image_email(result, username, recipients, image_paths), username, auth_code)
+    logging.info("QQ 邮件（文字标题 + %d 张图片）已发送", len(image_paths))
 
 
 DEFAULT_CHANNELS = {"email": True, "wecom": True, "preview": True, "format": "pdf"}
 CHANNEL_NAMES = {"email": "QQ 邮箱", "wecom": "企业微信", "preview": "网页图片预览"}
-FORMAT_NAMES = {"pdf": "PDF 文件", "image": "文字 + 长图"}
-WECOM_IMAGE_MAX_BYTES = 1_900_000  # 企业微信图片消息上限 2MB，留一点余量
+FORMAT_NAMES = {"pdf": "PDF 文件", "image": "文字 + 图片"}
 
 
 def load_channels(config_path: Path) -> dict:
@@ -859,23 +898,23 @@ def deliver_pdf(
 
     # 「文字 + 长图」：把分段图拼成一张长图，先发文字（任务名-时间戳）再发图
     if channels.get("format") == "image":
-        image_path = None
+        image_paths = None
         try:
-            image_path = build_long_image(segments or [], result.pdf_path.with_suffix(".jpg"))
+            image_paths = build_long_images(segments or [], result.pdf_path.parent, delivery_label(result))
         except Exception as exc:
             logging.warning("长图生成失败（%s），回退为发送 PDF", exc)
-        if image_path is not None:
+        if image_paths:
             if configured_email and channels.get("email", True):
                 if len(configured_email) != len(email_variables):
                     errors.append("QQ 邮件 Secrets 配置不完整")
                 else:
                     try:
-                        send_qq_email_image(result, image_path)
+                        send_qq_email_image(result, image_paths)
                     except RuntimeError as exc:
                         errors.append(str(exc))
             if os.getenv("WECOM_WEBHOOK_KEY") and channels.get("wecom", True):
                 try:
-                    send_wecom_text_and_image(os.environ["WECOM_WEBHOOK_KEY"], result, image_path)
+                    send_wecom_text_and_image(os.environ["WECOM_WEBHOOK_KEY"], result, image_paths)
                 except RuntimeError as exc:
                     errors.append(str(exc))
             if not configured_email and not os.getenv("WECOM_WEBHOOK_KEY"):
