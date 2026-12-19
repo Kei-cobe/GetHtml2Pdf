@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "20261219-193715-rh78",
-    "status": "pending",
+    "status": "claimed",
     "mode": "manual",
     "source": "console",
     "created_at": "2026-12-19T11:37:15.708Z",
@@ -17,6 +17,8 @@
         "frame_selector": ""
       }
     ],
-    "label": "金算盘 | 开心果导航"
+    "label": "金算盘 | 开心果导航",
+    "claimed_at": "2026-12-19T19:37:33",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
