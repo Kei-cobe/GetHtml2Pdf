@@ -1,21 +1,22 @@
 {
   "job": {
-    "id": "20261219-202413-b1x2",
-    "status": "done",
-    "mode": "manual",
-    "source": "console",
-    "created_at": "2026-12-19T12:24:13.588Z",
+    "id": "50487568925-20261219203233",
+    "status": "pending",
+    "mode": "fallback",
+    "source": "action",
+    "label": "金算盘、开心果导航",
+    "created_at": "2026-12-19T20:32:33+08:00",
     "tasks": [
       {
         "name": "金算盘",
         "url": "https://463abn8oeh.3405.jinfeng1.com/app/#1",
         "frame_selector": ""
+      },
+      {
+        "name": "开心果导航",
+        "url": "https://wyuiopb.220040a1117lda1.top:40176/baidu/",
+        "frame_selector": ""
       }
-    ],
-    "label": "金算盘",
-    "claimed_at": "2026-12-19T20:24:16",
-    "host": "DESKTOP-9Q9QKT3",
-    "error": "",
-    "finished_at": "2026-12-19T20:26:27"
+    ]
   }
 }
