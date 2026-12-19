@@ -1,5 +1,6 @@
 {
   "email": false,
   "wecom": true,
-  "preview": true
+  "preview": true,
+  "format": "pdf"
 }

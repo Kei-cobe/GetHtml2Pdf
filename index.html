@@ -151,6 +151,12 @@
         <label class="chk"><input type="checkbox" id="chWecom" checked><span>企业微信</span></label>
         <label class="chk"><input type="checkbox" id="chPreview" checked><span>网页图片预览</span></label>
       </div>
+      <label>推送文件类型</label>
+      <div class="chk-row">
+        <label class="chk"><input type="radio" name="chFormat" id="chFmtPdf" value="pdf" checked><span>PDF 文件</span></label>
+        <label class="chk"><input type="radio" name="chFormat" id="chFmtImage" value="image"><span>文字 + 长图</span></label>
+      </div>
+      <p class="hint">「文字 + 长图」：企业微信先发文字（任务名-时间）再发一张长图；邮件把该文字作为标题、长图作为附件。</p>
       <p class="hint" id="chHint">修改后 5 秒自动保存到仓库</p>
       <div class="btn-row">
         <button id="saveSet" class="ghost">保存设置</button>
@@ -1128,12 +1134,19 @@ let channelsSha = null;
 let channelTimer = null;
 
 function readChannelBoxes() {
-  return { email: $('chEmail').checked, wecom: $('chWecom').checked, preview: $('chPreview').checked };
+  return {
+    email: $('chEmail').checked,
+    wecom: $('chWecom').checked,
+    preview: $('chPreview').checked,
+    format: $('chFmtImage').checked ? 'image' : 'pdf',
+  };
 }
 function applyChannels(data) {
   $('chEmail').checked = data.email !== false;
   $('chWecom').checked = data.wecom !== false;
   $('chPreview').checked = data.preview !== false;
+  $('chFmtImage').checked = data.format === 'image';
+  $('chFmtPdf').checked = data.format !== 'image';
 }
 async function loadChannels() {
   if (!LS.get('token')) return;
@@ -1156,8 +1169,9 @@ async function saveChannels() {
     if (channelsSha) payload.sha = channelsSha;
     const res = await gh('PUT', '/contents/channels.json', payload);
     if (res && res.content && res.content.sha) channelsSha = res.content.sha;
-    const on = Object.values(readChannelBoxes()).filter(Boolean).length;
-    $('chHint').textContent = '✓ 已保存（' + new Date().toLocaleTimeString('zh-CN', { hour12: false }) + '），当前开启 ' + on + ' 种方式';
+    const on = ['email', 'wecom', 'preview'].filter(k => readChannelBoxes()[k]).length;
+    const fmt = $('chFmtImage').checked ? '文字 + 长图' : 'PDF 文件';
+    $('chHint').textContent = '✓ 已保存（' + new Date().toLocaleTimeString('zh-CN', { hour12: false }) + '），当前开启 ' + on + ' 种方式，文件类型：' + fmt;
   } catch (e) {
     $('chHint').textContent = '保存失败：' + e.message;
   }
@@ -1167,7 +1181,7 @@ function scheduleChannelSave() {
   $('chHint').textContent = '5 秒后自动保存…';
   channelTimer = setTimeout(saveChannels, 5000);
 }
-['chEmail', 'chWecom', 'chPreview'].forEach(id => $(id).addEventListener('change', scheduleChannelSave));
+['chEmail', 'chWecom', 'chPreview', 'chFmtPdf', 'chFmtImage'].forEach(id => $(id).addEventListener('change', scheduleChannelSave));
 
 loadCfg();
 loadRecords();

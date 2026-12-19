@@ -707,12 +707,127 @@ def send_wecom_pdf(result: CaptureResult) -> None:
         logging.info("企业微信下载通知已发送")
 
 
-DEFAULT_CHANNELS = {"email": True, "wecom": True, "preview": True}
+def delivery_label(result: CaptureResult) -> str:
+    """推送文字用的标签：去掉 PDF 文件名末尾的随机哈希，如 开心果导航-20261219-194113。"""
+    stem = result.pdf_path.stem
+    head, _, tail = stem.rpartition("-")
+    if head and re.fullmatch(r"[0-9a-fA-F]{6,10}", tail):
+        return head
+    return stem
+
+
+def build_long_image(segments: list[Path], out_path: Path) -> Path:
+    """把分段预览图纵向拼成一张长图，并压到企业微信图片上限以内。"""
+    images = []
+    try:
+        for path in segments:
+            images.append(Image.open(path).convert("RGB"))
+        if not images:
+            raise RuntimeError("没有可用的分段图")
+        width = max(image.width for image in images)
+        height = sum(image.height for image in images)
+        canvas = Image.new("RGB", (width, height), "white")
+        top = 0
+        for image in images:
+            canvas.paste(image, (0, top))
+            top += image.height
+    finally:
+        for image in images:
+            image.close()
+
+    # 长图远超 2MB，按比例缩小直到塞进企业微信图片消息上限
+    scale = 1.0
+    while True:
+        current = canvas
+        if scale < 1.0:
+            size = (max(320, int(canvas.width * scale)), max(320, int(canvas.height * scale)))
+            current = canvas.resize(size, Image.LANCZOS)
+        current.save(out_path, "JPEG", quality=80, optimize=True)
+        if scale < 1.0:
+            current.close()
+        if out_path.stat().st_size <= WECOM_IMAGE_MAX_BYTES or scale < 0.45:
+            break
+        scale *= 0.85
+    canvas.close()
+    with Image.open(out_path) as saved:
+        saved_size = saved.size
+    logging.info(
+        "长图已生成：%s（%.1f MB，%s×%s）",
+        out_path.name,
+        out_path.stat().st_size / 1_048_576,
+        saved_size[0],
+        saved_size[1],
+    )
+    return out_path
+
+
+def send_wecom_text_and_image(key: str, result: CaptureResult, image_path: Path) -> None:
+    """先发一条文字（任务名-时间戳），再发一张长图，合起来算一次推送。"""
+    label = delivery_label(result)
+    wecom_request(
+        "https://qyapi.weixin.qq.com/cgi-bin/webhook/send",
+        params={"key": key},
+        json={"msgtype": "markdown", "markdown": {"content": f"**{label}**\n来源：{result.task.url}"}},
+    )
+    upload_url = "https://qyapi.weixin.qq.com/cgi-bin/webhook/upload_media"
+    media_id = None
+    for attempt in range(1, 4):
+        try:
+            with image_path.open("rb") as file:
+                payload = wecom_request(
+                    upload_url,
+                    timeout=120,
+                    params={"key": key, "type": "image"},
+                    files={"media": (image_path.name, file, "image/jpeg")},
+                )
+            media_id = payload.get("media_id")
+            break
+        except WeComNetworkError as exc:
+            if attempt == 3:
+                raise
+            time.sleep(5 * attempt)
+            logging.warning("%s，重试上传图片（%d/3）", exc, attempt)
+    if not media_id:
+        raise RuntimeError("企业微信未返回图片 media_id")
+    wecom_request(
+        "https://qyapi.weixin.qq.com/cgi-bin/webhook/send",
+        params={"key": key},
+        json={"msgtype": "image", "image": {"media_id": media_id}},
+    )
+    logging.info("企业微信已发送文字 + 长图：%s", label)
+
+
+def build_image_email(result: CaptureResult, sender: str, recipients: list[str], image_path: Path) -> EmailMessage:
+    message = EmailMessage()
+    message["From"] = sender
+    message["To"] = ", ".join(recipients)
+    message["Date"] = formatdate(localtime=True)
+    message["Subject"] = delivery_label(result)
+    message.set_content(f"任务：{result.task.name}\n来源：{result.task.url}\n长图见附件。\n")
+    with image_path.open("rb") as file:
+        message.add_attachment(file.read(), maintype="image", subtype="jpeg", filename=image_path.name)
+    return message
+
+
+def send_qq_email_image(result: CaptureResult, image_path: Path) -> None:
+    username = os.environ["QQ_SMTP_USERNAME"]
+    auth_code = os.environ["QQ_SMTP_AUTH_CODE"]
+    recipients = parse_recipients(os.environ["QQ_EMAIL_TO"])
+    if not recipients:
+        logging.info("QQ_EMAIL_TO 未填写有效邮箱地址（当前为占位），跳过邮件推送")
+        return
+    smtp_send_with_retry(build_image_email(result, username, recipients, image_path), username, auth_code)
+    logging.info("QQ 邮件（文字标题 + 长图附件）已发送")
+
+
+DEFAULT_CHANNELS = {"email": True, "wecom": True, "preview": True, "format": "pdf"}
 CHANNEL_NAMES = {"email": "QQ 邮箱", "wecom": "企业微信", "preview": "网页图片预览"}
+FORMAT_NAMES = {"pdf": "PDF 文件", "image": "文字 + 长图"}
+WECOM_IMAGE_MAX_BYTES = 1_900_000  # 企业微信图片消息上限 2MB，留一点余量
 
 
 def load_channels(config_path: Path) -> dict:
-    """读取 channels.json 中的推送开关，缺省全部开启。"""
+    """读取 channels.json 中的推送开关与推送文件类型，缺省全部开启、PDF 格式。"""
     path = Path(config_path).with_name("channels.json")
     channels = dict(DEFAULT_CHANNELS)
     try:
@@ -720,20 +835,53 @@ def load_channels(config_path: Path) -> dict:
     except (OSError, ValueError):
         logging.info("未找到 channels.json，默认开启全部推送方式")
         return channels
-    for key in channels:
+    for key in ("email", "wecom", "preview"):
         if key in data:
             channels[key] = bool(data[key])
-    disabled = [CHANNEL_NAMES[k] for k, enabled in channels.items() if not enabled]
+    if data.get("format") in FORMAT_NAMES:
+        channels["format"] = data["format"]
+    disabled = [CHANNEL_NAMES[k] for k, enabled in channels.items() if k in CHANNEL_NAMES and not enabled]
     if disabled:
         logging.info("已按设置关闭推送方式：%s", "、".join(disabled))
+    logging.info("推送文件类型：%s", FORMAT_NAMES[channels["format"]])
     return channels
 
 
-def deliver_pdf(result: CaptureResult, channels: dict | None = None) -> list[str]:
+def deliver_pdf(
+    result: CaptureResult,
+    channels: dict | None = None,
+    segments: list[Path] | None = None,
+) -> list[str]:
     channels = DEFAULT_CHANNELS if channels is None else channels
     errors = []
     email_variables = ("QQ_SMTP_USERNAME", "QQ_SMTP_AUTH_CODE", "QQ_EMAIL_TO")
     configured_email = [name for name in email_variables if os.getenv(name)]
+
+    # 「文字 + 长图」：把分段图拼成一张长图，先发文字（任务名-时间戳）再发图
+    if channels.get("format") == "image":
+        image_path = None
+        try:
+            image_path = build_long_image(segments or [], result.pdf_path.with_suffix(".jpg"))
+        except Exception as exc:
+            logging.warning("长图生成失败（%s），回退为发送 PDF", exc)
+        if image_path is not None:
+            if configured_email and channels.get("email", True):
+                if len(configured_email) != len(email_variables):
+                    errors.append("QQ 邮件 Secrets 配置不完整")
+                else:
+                    try:
+                        send_qq_email_image(result, image_path)
+                    except RuntimeError as exc:
+                        errors.append(str(exc))
+            if os.getenv("WECOM_WEBHOOK_KEY") and channels.get("wecom", True):
+                try:
+                    send_wecom_text_and_image(os.environ["WECOM_WEBHOOK_KEY"], result, image_path)
+                except RuntimeError as exc:
+                    errors.append(str(exc))
+            if not configured_email and not os.getenv("WECOM_WEBHOOK_KEY"):
+                logging.info("未配置推送 Secrets，仅保留 PDF 与长图文件")
+            return errors
+
     if configured_email and channels.get("email", True):
         if len(configured_email) != len(email_variables):
             errors.append("QQ 邮件 Secrets 配置不完整")
@@ -747,7 +895,7 @@ def deliver_pdf(result: CaptureResult, channels: dict | None = None) -> list[str
             send_wecom_pdf(result)
         except RuntimeError as exc:
             errors.append(str(exc))
-    if not any(channels.get(name, True) for name in channels):
+    if not any(channels.get(name, True) for name in ("email", "wecom", "preview")):
         logging.info("推送方式已在控制台全部关闭，仅保留 PDF 文件")
     elif not configured_email and not os.getenv("WECOM_WEBHOOK_KEY"):
         logging.info("未配置推送 Secrets，仅保留 PDF 文件")
@@ -835,7 +983,7 @@ async def async_main() -> int:
     pdf_count = 0
     preview_root = None
     preview_manifest = []
-    if channels.get("preview", True):
+    if channels.get("preview", True) or channels.get("format") == "image":
         run_id = os.getenv("GITHUB_RUN_ID") or datetime.now(TIMEZONE).strftime("local-%Y%m%d-%H%M%S")
         preview_root = Path(__file__).with_name("previews") / f"run-{run_id}"
     if not tasks:
@@ -854,12 +1002,17 @@ async def async_main() -> int:
                             index,
                         )
                         pdf_count += 1
+                        segments = []
                         if preview_root is not None:
-                            names = sorted(p.name for p in preview_root.glob(f"{index:02d}-*.jpg"))
+                            segments = sorted(preview_root.glob(f"{index:02d}-*.jpg"))
+                            names = [p.name for p in segments]
                             if names:
                                 preview_manifest.append({"index": index, "name": task.name, "images": names})
                         if not args.no_push:
-                            failures.extend(f"{task.name}：{error}" for error in await asyncio.to_thread(deliver_pdf, result, channels))
+                            failures.extend(
+                                f"{task.name}：{error}"
+                                for error in await asyncio.to_thread(deliver_pdf, result, channels, segments)
+                            )
                     except Exception as exc:
                         logging.exception("任务失败：%s", task.name)
                         failed_tasks.append(task)
