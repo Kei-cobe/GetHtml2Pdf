@@ -798,40 +798,37 @@ def build_long_images(segments: list[Path], out_dir: Path, stem: str,
         scale *= 0.85
 
 
+def send_wecom_image_base64(key: str, image_path: Path) -> None:
+    """群机器人图片消息只接受 base64 + md5（编码前 ≤2MB），不支持 media_id 上传。"""
+    data = image_path.read_bytes()
+    payload = {
+        "msgtype": "image",
+        "image": {
+            "base64": base64.b64encode(data).decode("ascii"),
+            "md5": hashlib.md5(data).hexdigest(),
+        },
+    }
+    wecom_request("https://qyapi.weixin.qq.com/cgi-bin/webhook/send", params={"key": key}, json=payload)
+
+
 def send_wecom_text_and_image(key: str, result: CaptureResult, image_paths: list[Path]) -> None:
     """先发一条文字（任务名-时间戳），再依次发 1-3 张长图，合起来算一次推送。"""
     label = delivery_label(result)
     wecom_request(
         "https://qyapi.weixin.qq.com/cgi-bin/webhook/send",
         params={"key": key},
-        json={"msgtype": "markdown", "markdown": {"content": f"**{label}**\n来源：{result.task.url}"}},
+        json={"msgtype": "text", "text": {"content": label}},
     )
-    upload_url = "https://qyapi.weixin.qq.com/cgi-bin/webhook/upload_media"
     for image_path in image_paths:
-        media_id = None
         for attempt in range(1, 4):
             try:
-                with image_path.open("rb") as file:
-                    payload = wecom_request(
-                        upload_url,
-                        timeout=120,
-                        params={"key": key, "type": "image"},
-                        files={"media": (image_path.name, file, "image/jpeg")},
-                    )
-                media_id = payload.get("media_id")
+                send_wecom_image_base64(key, image_path)
                 break
             except WeComNetworkError as exc:
                 if attempt == 3:
                     raise
                 time.sleep(5 * attempt)
-                logging.warning("%s，重试上传图片（%d/3）", exc, attempt)
-        if not media_id:
-            raise RuntimeError("企业微信未返回图片 media_id")
-        wecom_request(
-            "https://qyapi.weixin.qq.com/cgi-bin/webhook/send",
-            params={"key": key},
-            json={"msgtype": "image", "image": {"media_id": media_id}},
-        )
+                logging.warning("%s，重试发送图片（%d/3）", exc, attempt)
     logging.info("企业微信已发送文字 + %d 张图片：%s", len(image_paths), label)
 
 
@@ -842,7 +839,7 @@ def build_image_email(result: CaptureResult, sender: str, recipients: list[str],
     message["To"] = ", ".join(recipients)
     message["Date"] = formatdate(localtime=True)
     message["Subject"] = delivery_label(result)
-    message.set_content(f"任务：{result.task.name}\n来源：{result.task.url}\n共 {len(image_paths)} 张图片，见附件。\n")
+    message.set_content(f"任务：{result.task.name}\n共 {len(image_paths)} 张图片，见附件。\n")
     for image_path in image_paths:
         with image_path.open("rb") as file:
             message.add_attachment(file.read(), maintype="image", subtype="jpeg", filename=image_path.name)
