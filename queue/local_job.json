@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "51057851669-20261222203211",
-    "status": "pending",
+    "status": "claimed",
     "mode": "fallback",
     "source": "action",
     "label": "金算盘、开心果导航",
@@ -17,6 +17,8 @@
         "url": "https://wyuiopb.220040a1117lda1.top:40176/baidu/",
         "frame_selector": ""
       }
-    ]
+    ],
+    "claimed_at": "2026-12-22T20:32:24",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
