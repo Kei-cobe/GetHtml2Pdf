@@ -357,6 +357,50 @@ def page_height_js() -> str:
     }"""
 
 
+BLOCK_TITLE_RE = re.compile(
+    r"(security|安全验证|人机验证|访问验证|just a moment|attention required"
+    r"|verify you are human|checking your browser)",
+    re.I,
+)
+
+
+async def detect_block_page(page: Page) -> str | None:
+    """识别「安全验证 / 人机校验」拦截页。
+
+    这类页面被当成正文打印时，PDF 会是大面积白边 + 中间一小团糊字，
+    所以宁可报错，也不要把这种废页推到企业微信。
+    """
+    try:
+        title = (await page.title()) or ""
+    except Exception:
+        title = ""
+    hint = f"疑似被网站安全验证页拦截（页面标题：{title.strip()[:40] or '空'}）"
+    if BLOCK_TITLE_RE.search(title):
+        return f"{hint}；云端为海外机房 IP，通常无法通过滑块验证，请把该任务改为「本机执行」"
+    try:
+        metrics = await page.evaluate(
+            """() => {
+                const se = document.scrollingElement || document.documentElement;
+                const b = document.body;
+                const h = Math.max(se ? se.scrollHeight : 0, b ? b.scrollHeight : 0);
+                const text = (b ? b.innerText : '').replace(/\\s+/g, '');
+                return { height: Math.ceil(h), textLength: text.length };
+            }"""
+        )
+    except Exception:
+        return None
+    viewport = page.viewport_size or {}
+    vp_h = int(viewport.get("height") or 900)
+    height = int(metrics.get("height") or 0)
+    text_len = int(metrics.get("textLength") or 0)
+    if height <= vp_h * 1.2 and text_len < 80:
+        return (
+            f"{hint}；页面几乎没有正文（高 {height}px、文字 {text_len} 字），未生成 PDF"
+            "；请把该任务改为「本机执行」"
+        )
+    return None
+
+
 def trim_preview_segments(target_dir: Path, names: list[str], padding: int = 12, threshold: int = 18) -> None:
     """多段预览图统一裁掉左右白边，只裁最后一段的底部白边。
 
@@ -529,6 +573,9 @@ async def capture_pdf(
             logging.info("第 %s 层 iframe，改为直接打印其内容：%s", hop + 1, frame_url)
             await navigate(page, frame_url)
         await prepare_document(page, task)
+        blocked = await detect_block_page(page)
+        if blocked:
+            raise RuntimeError(blocked)
         pdf_path = safe_pdf_path(output_dir, task)
         await print_long_pdf(page, pdf_path)
         if not pdf_path.is_file() or pdf_path.stat().st_size == 0:
