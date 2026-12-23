@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "20261223-204333-v9ur",
-    "status": "pending",
+    "status": "claimed",
     "mode": "manual",
     "source": "console",
     "created_at": "2026-12-23T12:43:33.860Z",
@@ -12,6 +12,8 @@
         "frame_selector": ""
       }
     ],
-    "label": "开奖网"
+    "label": "开奖网",
+    "claimed_at": "2026-12-23T20:43:54",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
