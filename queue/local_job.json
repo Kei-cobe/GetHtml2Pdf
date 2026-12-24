@@ -1,21 +1,17 @@
 {
   "job": {
-    "id": "20261224-203852-vwtp",
-    "status": "done",
+    "id": "20261224-211422-0lkc",
+    "status": "pending",
     "mode": "manual",
     "source": "console",
-    "created_at": "2026-12-24T12:38:52.364Z",
+    "created_at": "2026-12-24T13:14:22.691Z",
     "tasks": [
       {
-        "name": "开奖网",
-        "url": "https://6bybs366649.66649gx.app:18705/ok.html",
+        "name": "青龙阁",
+        "url": "https://6x6uiw1368.1368dny.app:21367/ok.html",
         "frame_selector": ""
       }
     ],
-    "label": "开奖网",
-    "claimed_at": "2026-12-24T20:39:16",
-    "host": "DESKTOP-9Q9QKT3",
-    "error": "",
-    "finished_at": "2026-12-24T20:41:50"
+    "label": "青龙阁"
   }
 }
