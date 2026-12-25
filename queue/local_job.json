@@ -1,21 +1,32 @@
 {
   "job": {
-    "id": "20261224-211422-0lkc",
-    "status": "done",
-    "mode": "manual",
-    "source": "console",
-    "created_at": "2026-12-24T13:14:22.691Z",
+    "id": "51770785013-20261225183258",
+    "status": "pending",
+    "mode": "fallback",
+    "source": "action",
+    "label": "金算盘、开心果导航、开奖网、青龙阁",
+    "created_at": "2026-12-25T18:32:58+08:00",
     "tasks": [
+      {
+        "name": "金算盘",
+        "url": "https://463abn8oeh.3405.jinfeng1.com/app/#1",
+        "frame_selector": ""
+      },
+      {
+        "name": "开心果导航",
+        "url": "https://wyuiopb.220040a1117lda1.top:40176/baidu/",
+        "frame_selector": ""
+      },
+      {
+        "name": "开奖网",
+        "url": "https://6bybs366649.66649gx.app:18705/ok.html",
+        "frame_selector": ""
+      },
       {
         "name": "青龙阁",
         "url": "https://6x6uiw1368.1368dny.app:21367/ok.html",
         "frame_selector": ""
       }
-    ],
-    "label": "青龙阁",
-    "claimed_at": "2026-12-24T21:14:33",
-    "host": "DESKTOP-9Q9QKT3",
-    "error": "",
-    "finished_at": "2026-12-24T21:15:11"
+    ]
   }
 }
