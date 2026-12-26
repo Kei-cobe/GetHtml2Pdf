@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "20261226-190041-3ptx",
-    "status": "pending",
+    "status": "claimed",
     "mode": "manual",
     "source": "console",
     "created_at": "2026-12-26T11:00:41.285Z",
@@ -12,6 +12,8 @@
         "frame_selector": ""
       }
     ],
-    "label": "开奖网"
+    "label": "开奖网",
+    "claimed_at": "2026-12-26T19:00:52",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
