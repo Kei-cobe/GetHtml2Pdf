@@ -1,12 +1,5 @@
 {
-  "generated_at": "2026-12-26T18:32:25+08:00",
-  "run_id": "51934927336",
-  "tasks": [
-    {
-      "name": "青龙阁",
-      "url": "https://6x6uiw1368.1368dny.app:21367/ok.html",
-      "frame_selector": "",
-      "remove_selectors": []
-    }
-  ]
+  "generated_at": "2026-12-26T20:32:13+08:00",
+  "run_id": "51947955088",
+  "tasks": []
 }
