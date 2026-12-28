@@ -1,21 +1,12 @@
 {
   "job": {
-    "id": "20261227-211920-6260",
-    "status": "done",
-    "mode": "manual",
-    "source": "console",
-    "created_at": "2026-12-27T13:19:20.666Z",
+    "id": "52276236407-20261228183252",
+    "status": "pending",
+    "mode": "fallback",
+    "source": "action",
+    "label": "金算盘、开心果导航、开奖网、青龙阁",
+    "created_at": "2026-12-28T18:32:52+08:00",
     "tasks": [
-      {
-        "name": "开奖网",
-        "url": "https://6bybs366649.66649gx.app:18705/ok.html",
-        "frame_selector": ""
-      },
-      {
-        "name": "青龙阁",
-        "url": "https://yyaass13122.13122gg.app:41308/ok.html",
-        "frame_selector": ""
-      },
       {
         "name": "金算盘",
         "url": "https://463abn8oeh.3405.jinfeng1.com/app/#1",
@@ -25,12 +16,17 @@
         "name": "开心果导航",
         "url": "https://wyuiopb.220040a1117lda1.top:40176/baidu/",
         "frame_selector": ""
+      },
+      {
+        "name": "开奖网",
+        "url": "https://6bybs366649.66649gx.app:18705/ok.html",
+        "frame_selector": ""
+      },
+      {
+        "name": "青龙阁",
+        "url": "https://yyaass13122.13122gg.app:41308/ok.html",
+        "frame_selector": ""
       }
-    ],
-    "label": "开奖网 | 青龙阁 | 金算盘 | 开心果导航",
-    "claimed_at": "2026-12-27T21:19:25",
-    "host": "DESKTOP-9Q9QKT3",
-    "error": "",
-    "finished_at": "2026-12-27T21:29:59"
+    ]
   }
 }
