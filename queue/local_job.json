@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "52276236407-20261228183252",
-    "status": "pending",
+    "status": "claimed",
     "mode": "fallback",
     "source": "action",
     "label": "金算盘、开心果导航、开奖网、青龙阁",
@@ -27,6 +27,8 @@
         "url": "https://yyaass13122.13122gg.app:41308/ok.html",
         "frame_selector": ""
       }
-    ]
+    ],
+    "claimed_at": "2026-12-28T18:33:03",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
