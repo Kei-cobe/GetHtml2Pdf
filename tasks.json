@@ -48,6 +48,13 @@
       "frame_selector": "",
       "enabled": true,
       "local": true
+    },
+    {
+      "name": "大三巴",
+      "url": "https://3807.com",
+      "frame_selector": "",
+      "enabled": true,
+      "local": false
     }
   ]
 }
