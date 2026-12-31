@@ -54,7 +54,7 @@
       "url": "https://3807.com",
       "frame_selector": "",
       "enabled": true,
-      "local": false
+      "local": true
     }
   ]
 }
