@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "52771221935-20261230223525",
-    "status": "claimed",
+    "status": "partial",
     "mode": "fallback",
     "source": "action",
     "label": "大三巴",
@@ -14,6 +14,8 @@
       }
     ],
     "claimed_at": "2026-12-31T11:34:50",
-    "host": "DESKTOP-9Q9QKT3"
+    "host": "DESKTOP-9Q9QKT3",
+    "error": "run_local 退出码 1",
+    "finished_at": "2026-12-31T11:35:42"
   }
 }
