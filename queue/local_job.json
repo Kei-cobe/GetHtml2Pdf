@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "20261231-185405-fivn",
-    "status": "pending",
+    "status": "claimed",
     "mode": "manual",
     "source": "console",
     "created_at": "2026-12-31T10:54:05.955Z",
@@ -17,6 +17,8 @@
         "frame_selector": ""
       }
     ],
-    "label": "大三巴 | 青龙阁"
+    "label": "大三巴 | 青龙阁",
+    "claimed_at": "2026-12-31T18:54:26",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
