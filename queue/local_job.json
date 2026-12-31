@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "52771221935-20261230223525",
-    "status": "pending",
+    "status": "claimed",
     "mode": "fallback",
     "source": "action",
     "label": "大三巴",
@@ -12,6 +12,8 @@
         "url": "https://3807.com",
         "frame_selector": ""
       }
-    ]
+    ],
+    "claimed_at": "2026-12-31T11:34:50",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
