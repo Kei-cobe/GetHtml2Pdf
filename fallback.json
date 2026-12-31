@@ -1,12 +1,5 @@
 {
-  "generated_at": "2026-12-31T11:51:55+08:00",
-  "run_id": "52896843120",
-  "tasks": [
-    {
-      "name": "大三巴",
-      "url": "https://3807.com",
-      "frame_selector": "",
-      "remove_selectors": []
-    }
-  ]
+  "generated_at": "2026-12-31T18:32:04+08:00",
+  "run_id": "52948381326",
+  "tasks": []
 }
