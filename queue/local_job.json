@@ -1,21 +1,17 @@
 {
   "job": {
-    "id": "52771221935-20261230223525",
-    "status": "partial",
+    "id": "52896843120-20261231115155",
+    "status": "pending",
     "mode": "fallback",
     "source": "action",
     "label": "大三巴",
-    "created_at": "2026-12-30T22:35:25+08:00",
+    "created_at": "2026-12-31T11:51:55+08:00",
     "tasks": [
       {
         "name": "大三巴",
         "url": "https://3807.com",
         "frame_selector": ""
       }
-    ],
-    "claimed_at": "2026-12-31T11:34:50",
-    "host": "DESKTOP-9Q9QKT3",
-    "error": "run_local 退出码 1",
-    "finished_at": "2026-12-31T11:35:42"
+    ]
   }
 }
