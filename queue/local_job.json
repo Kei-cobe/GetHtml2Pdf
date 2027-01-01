@@ -1,11 +1,10 @@
 {
   "job": {
-    "id": "53125868934-20270101183222",
-    "status": "done",
-    "mode": "fallback",
-    "source": "action",
-    "label": "开心果导航",
-    "created_at": "2027-01-01T18:32:22+08:00",
+    "id": "20270101-184935-i3d1",
+    "status": "pending",
+    "mode": "manual",
+    "source": "console",
+    "created_at": "2027-01-01T10:49:35.921Z",
     "tasks": [
       {
         "name": "开心果导航",
@@ -13,9 +12,6 @@
         "frame_selector": ""
       }
     ],
-    "claimed_at": "2027-01-01T18:32:23",
-    "host": "DESKTOP-9Q9QKT3",
-    "error": "",
-    "finished_at": "2027-01-01T18:34:19"
+    "label": "开心果导航"
   }
 }
