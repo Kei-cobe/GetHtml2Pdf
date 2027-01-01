@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "53138659744-20270101203420",
-    "status": "claimed",
+    "status": "done",
     "mode": "fallback",
     "source": "action",
     "label": "开心果导航",
@@ -14,6 +14,8 @@
       }
     ],
     "claimed_at": "2027-01-01T20:34:46",
-    "host": "DESKTOP-9Q9QKT3"
+    "host": "DESKTOP-9Q9QKT3",
+    "error": "",
+    "finished_at": "2027-01-01T20:36:32"
   }
 }
