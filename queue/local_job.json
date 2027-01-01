@@ -1,7 +1,7 @@
 {
   "job": {
     "id": "53125868934-20270101183222",
-    "status": "pending",
+    "status": "claimed",
     "mode": "fallback",
     "source": "action",
     "label": "开心果导航",
@@ -12,6 +12,8 @@
         "url": "https://wyuiopb.220040a1117lda1.top:40176/baidu/",
         "frame_selector": ""
       }
-    ]
+    ],
+    "claimed_at": "2027-01-01T18:32:23",
+    "host": "DESKTOP-9Q9QKT3"
   }
 }
