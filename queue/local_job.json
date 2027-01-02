@@ -1,21 +1,17 @@
 {
   "job": {
-    "id": "53284889869-20270102183227",
-    "status": "done",
+    "id": "53297610771-20270102203336",
+    "status": "pending",
     "mode": "fallback",
     "source": "action",
     "label": "开心果导航",
-    "created_at": "2027-01-02T18:32:27+08:00",
+    "created_at": "2027-01-02T20:33:36+08:00",
     "tasks": [
       {
         "name": "开心果导航",
         "url": "https://wyuiopb.220040a1117lda1.top:40176/baidu/",
         "frame_selector": ""
       }
-    ],
-    "claimed_at": "2027-01-02T18:32:40",
-    "host": "DESKTOP-9Q9QKT3",
-    "error": "",
-    "finished_at": "2027-01-02T18:34:41"
+    ]
   }
 }
